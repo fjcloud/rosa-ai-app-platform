@@ -26,7 +26,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   const events=raw.split('\n').filter(s=>s.startsWith('data: {')).map(s=>JSON.parse(s.slice(6)));
   const done=events.find(e=>e.type==='response.completed')?.response;
   assert.equal(done?.status,'completed');
-  assert.equal(done.model,'maas-vllm-inference-1/deepseek-v32');
+  assert.equal(done.model,'maas-vllm-inference-1/amazon-ergo');
   const text=done.output.filter(o=>o.type==='message').flatMap(o=>o.content||[]).map(c=>c.text||'').join('');
   assert.ok(text.includes('CLI_BACKEND_OK'),'Missing actual model answer');
   const result={passed:true,project:namespace,backend_created_by:'CLI OGXServer',ui_creation_used:false,

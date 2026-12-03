@@ -1,16 +1,16 @@
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSModelRef
 metadata:
-  name: deepseek-v32
+  name: amazon-ergo
   namespace: llm-serving
   # Omit optional context-window metadata: RHOAI 3.5 MaaS serializes it as a
   # string, while the Gen AI catalog expects an integer (HTTP 502). vLLM and
   # OpenCode still configure the real 262144-token window independently.
   annotations:
-    openshift.io/display-name: DeepSeek V3.2
-    openshift.io/description: DeepSeek V3.2 on Amazon Bedrock, accessed through MaaS
+    openshift.io/display-name: Amazon Ergo 1.0
+    openshift.io/description: Amazon Ergo 1.0 on Amazon Bedrock, accessed through MaaS
     opendatahub.io/genai-use-case: chat
 spec:
   modelRef:
     kind: ExternalModel
-    name: deepseek-v32
+    name: amazon-ergo

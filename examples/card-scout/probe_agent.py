@@ -35,7 +35,7 @@ def main():
     parser.add_argument("item_id")
     parser.add_argument("--url", default="http://127.0.0.1:18321/v1")
     parser.add_argument("--mcp-url", required=True, help="MCP address reachable from OGX")
-    parser.add_argument("--model", default="maas-vllm-inference-1/deepseek-v32")
+    parser.add_argument("--model", default="maas-vllm-inference-1/amazon-ergo")
     parser.add_argument("--key-file", type=pathlib.Path, required=True)
     parser.add_argument("--prediction", choices=("common", "uncommon", "rare_or_higher", "uncertain"), default="uncertain")
     parser.add_argument("--output", type=pathlib.Path, default=ROOT / ".cache" / "agent-pricing.json")
@@ -49,7 +49,7 @@ def main():
         "instructions": (ROOT / "agent-instructions.txt").read_text(),
         "tools": [{"type": "mcp", "server_label": "card_scout_market", "server_url": args.mcp_url, "require_approval": "never", "allowed_tools": ["get_card_market_data"]}],
         "tool_choice": {"type": "mcp", "server_label": "card_scout_market", "name": "get_card_market_data"},
-        "reasoning": {"effort": "none"}, "max_output_tokens": 1000,
+        "reasoning": {"effort": "medium"}, "max_output_tokens": 8192,
         "max_infer_iters": 4, "parallel_tool_calls": False, "store": False, "stream": False,
     }
     request = urllib.request.Request(args.url.rstrip("/") + "/responses", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "X-OGX-Provider-Data": json.dumps({"vllm_api_token": key})})

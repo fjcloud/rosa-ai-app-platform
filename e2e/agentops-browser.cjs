@@ -48,7 +48,7 @@ for(const probe of probes){
  const response=await stream;assert.equal(response.status(),200);const raw=await response.text();if(process.env.RESPONSE_DEBUG_FILE)fs.writeFileSync(process.env.RESPONSE_DEBUG_FILE,raw,{mode:0o600});
  const events=raw.split('\n').filter(s=>s.startsWith('data: {')).map(s=>JSON.parse(s.slice(6))),done=events.findLast(e=>e.type==='response.completed')?.response;
  if(!done&&process.env.RESPONSE_DEBUG_FILE)fs.writeFileSync(process.env.RESPONSE_DEBUG_FILE,raw,{mode:0o600});
- assert.equal(done?.status,'completed');assert.equal(done.model,'maas-vllm-inference-1/deepseek-v32');actualModel=done.model;const calls=done.output.filter(x=>x.type==='mcp_call');
+ assert.equal(done?.status,'completed');assert.equal(done.model,'maas-vllm-inference-1/amazon-ergo');actualModel=done.model;const calls=done.output.filter(x=>x.type==='mcp_call');
  assert.equal(calls.length,1,'Component probe must execute exactly one tool');assert.equal(calls[0].name,probe.tool);assert.ok(!calls[0].error);
  const args=typeof calls[0].arguments==='string'?JSON.parse(calls[0].arguments):calls[0].arguments;
  const evidence=typeof calls[0].output==='string'?JSON.parse(calls[0].output):calls[0].output;

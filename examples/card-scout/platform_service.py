@@ -161,7 +161,7 @@ def research(item_id):
                            "instructions": (ROOT / "agent-instructions.txt").read_text(),
                            "tools": [{"type": "mcp", "server_label": "card_scout_market", "server_url": os.environ["CARD_MCP_URL"], "headers": carrier, "require_approval": "never", "allowed_tools": ["get_card_market_data"]}],
                            "tool_choice": {"type": "mcp", "server_label": "card_scout_market", "name": "get_card_market_data"},
-                           "reasoning": {"effort": "none"}, "max_output_tokens": 1000, "max_infer_iters": 4,
+                           "reasoning": {"effort": "medium"}, "max_output_tokens": 8192, "max_infer_iters": 4,
                            "parallel_tool_calls": False, "store": False, "stream": False}
                 record(span, "spanInputs", payload)
                 key = pathlib.Path(os.getenv("AGENT_KEY_FILE", "/etc/model/api-key")).read_text().strip()

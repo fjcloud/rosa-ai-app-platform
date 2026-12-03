@@ -36,7 +36,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (model, subscription) (authorized_hits{model=\"deepseek-v32\",subscription=~\"deepseek-v32-(workshop|card-scout)\"})",
+          "expr": "sum by (model, subscription) (authorized_hits{model=\"amazon-ergo\",subscription=~\"amazon-ergo-(workshop|card-scout)\"})",
           "refId": "A",
           "legendFormat": "{{model}} {{subscription}}"
         }
@@ -75,7 +75,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (subscription) (authorized_calls{limitador_namespace=\"llm-serving/deepseek-v32\",subscription=~\"deepseek-v32-(workshop|card-scout)\"})",
+          "expr": "sum by (subscription) (authorized_calls{limitador_namespace=\"llm-serving/amazon-ergo\",subscription=~\"amazon-ergo-(workshop|card-scout)\"})",
           "refId": "A",
           "legendFormat": "{{subscription}}"
         }
@@ -114,7 +114,7 @@
       },
       "targets": [
         {
-          "expr": "sum(limited_calls{limitador_namespace=\"llm-serving/deepseek-v32\"}) or vector(0)",
+          "expr": "sum(limited_calls{limitador_namespace=\"llm-serving/amazon-ergo\"}) or vector(0)",
           "refId": "A",
           "legendFormat": "Quota rejections (HTTP 429)"
         }

@@ -1,10 +1,10 @@
-= Lab 1.5 — Publish DeepSeek through MaaS
+= Lab 1.5 — Publish Amazon Ergo through MaaS
 
 include::ROOT:partial$pr-preview.adoc[]
 
 == Goal
 
-Publish DeepSeek through Models-as-a-Service (MaaS). Developers receive a stable endpoint and a limited client key; the platform retains the AWS provider key and controls token allowances.
+Publish Amazon Ergo through Models-as-a-Service (MaaS). Developers receive a stable endpoint and a limited client key; the platform retains the AWS provider key and controls token allowances.
 
 [NOTE]
 ====
@@ -35,22 +35,22 @@ include::ROOT:partial$run-cluster.adoc[]
 # Publish the external model, access policy and token-allowance subscription.
 oc apply -k deploy/coding
 # Wait for the external model registration to report Ready.
-oc wait externalmodel.inference.opendatahub.io/deepseek-v32 -n llm-serving \
+oc wait externalmodel.inference.opendatahub.io/amazon-ergo -n llm-serving \
   --for=jsonpath='{.status.phase}'=Ready --timeout=300s
 # Wait until MaaS can publish the external model.
-oc wait maasmodelref/deepseek-v32 -n llm-serving \
+oc wait maasmodelref/amazon-ergo -n llm-serving \
   --for=jsonpath='{.status.phase}'=Ready --timeout=300s
 # Wait until the provider registration and workshop subscription can actually be used.
 oc wait externalprovider.inference.opendatahub.io/bedrock -n llm-serving \
   --for=jsonpath='{.status.phase}'=Ready --timeout=300s
 # Wait until the requested token-allowance subscription is usable.
-oc wait maassubscription/deepseek-v32-workshop -n models-as-a-service \
+oc wait maassubscription/amazon-ergo-workshop -n models-as-a-service \
   --for=condition=Ready --timeout=300s
 # Inspect both the access policy and the token-allowance subscription.
 oc get maasauthpolicy,maassubscription -n models-as-a-service
 ----
 
-Inspect `deploy/coding/external-model.yaml`: the client model is `deepseek-v32`, the upstream Bedrock model ID is `deepseek.v3.2`, and the request path is `/openai/v1/chat/completions`. `apiFormat: openai-chat` keeps the OpenAI Chat Completions contract used by OpenCode.
+Inspect `deploy/coding/external-model.yaml`: the client model is `amazon-ergo`, the upstream Bedrock model ID is `us.amazon.ergo-1.0`, and the request path is `/openai/v1/chat/completions`. `apiFormat: openai-chat` keeps the OpenAI Chat Completions contract used by OpenCode.
 
 `MaaSModelRef` publishes the external model. `MaaSAuthPolicy` grants access; `MaaSSubscription` sets a shared *10 million tokens per 24 hours* workshop allowance. This allowance is separate from Bedrock service quotas and AWS charges.
 
@@ -76,9 +76,9 @@ include::ROOT:partial$run-cluster.adoc[]
 # Inspect provider connectivity/credential reconciliation without reading its Secret.
 oc get externalprovider.inference.opendatahub.io bedrock -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
 # Inspect the external deployment and the model published through MaaS.
-oc get externalmodel.inference.opendatahub.io deepseek-v32 -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
+oc get externalmodel.inference.opendatahub.io amazon-ergo -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
 # Inspect maasmodelref status.
-oc get maasmodelref deepseek-v32 -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
+oc get maasmodelref amazon-ergo -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
 # Inspect the tenant's component readiness and its reported failure reasons.
 oc get maastenantconfig default-tenant -n models-as-a-service -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
 # Confirm that the user-workload monitoring pods exist and are running.
@@ -105,7 +105,7 @@ include::ROOT:partial$run-cluster.adoc[]
 bash deploy/coding/mint-workshop-key.sh
 ----
 
-This creates a key for subscription `deepseek-v32-workshop`, valid for 24 hours, and stores it in the labelled Dev Spaces Secret `ai-provider-openai-api-key`. The key is not printed. Start workspaces after this step; restart existing workspaces to refresh their injected environment.
+This creates a key for subscription `amazon-ergo-workshop`, valid for 24 hours, and stores it in the labelled Dev Spaces Secret `ai-provider-openai-api-key`. The key is not printed. Start workspaces after this step; restart existing workspaces to refresh their injected environment.
 
 == 3. Test the governed endpoint
 
@@ -127,7 +127,7 @@ OPENAI_API_KEY=$(oc get secret ai-provider-openai-api-key -n openshift-operators
 curl --fail-with-body -sS --max-time 180 "${OPENAI_BASE_URL}/chat/completions" \
   -H "Authorization: Bearer $OPENAI_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v32","messages":[{"role":"user","content":"Reply with one short sentence."}],"max_tokens":1024}' | jq .
+  -d '{"model":"amazon-ergo","messages":[{"role":"user","content":"Reply with one short sentence."}],"max_tokens":8192}' | jq .
 # Remove the temporary credential-bearing variable from this shell.
 unset OPENAI_API_KEY
 ----
@@ -158,10 +158,10 @@ This is not the catalog password or a model API key. Close the welcome tour.
 . Go to *AI hub → Models → External models*.
 . Set the *Project* selector to *llm-serving*. Leaving another project selected
   can hide the model even though the CLI deployment succeeded.
-. Find *DeepSeek V3.2 (Amazon Bedrock)* (`deepseek-v32`), provider
+. Find *Amazon Ergo 1.0 (Bedrock)* (`amazon-ergo`), provider
   *bedrock*, with status *Ready*. Expand its row to inspect the provider details.
 . Go to *Settings → MaaS governance → Subscriptions*. Find
-  *DeepSeek V3.2 workshop subscription* (`deepseek-v32-workshop`), with
+  *Amazon Ergo 1.0 workshop subscription* (`amazon-ergo-workshop`), with
   status *Ready*.
 . In that row, click *1* in the *Models* column. This expands the model's
   *Token limits*: verify *10,000,000 / 24 hours*. This is the configured
@@ -179,13 +179,13 @@ include::ROOT:partial$run-cluster.adoc[]
 [source,sh,role=execute]
 ----
 # Display only the model names and their token limits from the subscription spec.
-oc get maassubscription deepseek-v32-workshop -n models-as-a-service -o json | jq '.spec.modelRefs[] | {name,namespace,tokenRateLimits}'
+oc get maassubscription amazon-ergo-workshop -n models-as-a-service -o json | jq '.spec.modelRefs[] | {name,namespace,tokenRateLimits}'
 ----
 
 == Checkpoint
 
 You can explain the difference between the provider key and a MaaS client key,
-locate DeepSeek under *llm-serving*, and identify the subscription’s token allowance.
+locate Amazon Ergo under *llm-serving*, and identify the subscription’s token allowance.
 The provider/model checks are Ready and the governed curl has returned an answer.
 If any of those checks is missing, stay in the platform persona and investigate.
 

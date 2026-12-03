@@ -14,7 +14,7 @@ the developer generates and ships a Go app, then both inspect usage and traces.
 . Follow Act 0 to create `workshop-admin` and `dev` through the ROSA CLI.
   Use `workshop-admin` for platform setup and `dev` for the workspace.
 
-The AWS account needs Bedrock DeepSeek V3.2 inference access in `us-east-1`
+The AWS account needs Bedrock Amazon Ergo 1.0 inference access in `us-east-1`
 and EC2 capacity for one `m6a.2xlarge` CPU worker and one `g4dn.2xlarge` T4
 worker in existing private subnets. The default profile uses On-Demand workers
 and EBS `gp3-csi` volumes.
@@ -24,7 +24,7 @@ and EBS `gp3-csi` volumes.
 image::content/modules/ROOT/assets/images/architecture-overview.svg["Card Scout on ROSA",align="center",link=self]
 
 * OpenCode and the native OpenShift AI agent use separate MaaS subscriptions
-  for DeepSeek V3.2 on Amazon Bedrock.
+  for Amazon Ergo 1.0 on Amazon Bedrock.
 * d3-mini runs on one T4 and classifies an English Base Set collection and
   three negative controls. The prepared MCP tool retrieves dated market
   references for catalogue cards.
@@ -39,8 +39,9 @@ image::content/modules/ROOT/assets/images/architecture-overview.svg["Card Scout 
 
 `content/` contains the Antora guide, `deploy/` the manifests,
 `examples/card-scout/` the prepared service and dataset, and `e2e/` the checks.
-The decision runtime and platform service reuse the digest-pinned images from
-the ARO edition. Both deploy the same app API and dataset.
+The decision runtime reuses the ARO image. The ROSA Card Scout platform image
+is built from this repository and pinned by digest. Both workshop editions
+use the same app API and dataset.
 
 Run `python3 -m pip install -r e2e/requirements.txt` in a virtual environment,
 then `make test` and `make docs`. See link:e2e/README.md[validation] for the

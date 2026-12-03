@@ -15,7 +15,7 @@ Provide the fixed card dataset, image classification, native OpenShift AI agent,
 
 == Deploy the native Responses backend
 
-Create https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_with_ogx/deploying-ogx-server_rag[`OGXServer/lsd-genai-playground`] explicitly in `card-scout-dev`. The OpenShift AI operator creates its Deployment and Service using the Red Hat OGX image. The configuration points to the existing MaaS DeepSeek model; it contains no model key.
+Create https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_with_ogx/deploying-ogx-server_rag[`OGXServer/lsd-genai-playground`] explicitly in `card-scout-dev`. The OpenShift AI operator creates its Deployment and Service using the Red Hat OGX image. The configuration points to the existing MaaS Amazon Ergo model; it contains no model key.
 
 From the cluster terminal, update the checkout and apply the backend resources:
 
@@ -60,12 +60,12 @@ The runtime application calls:
 [source,text]
 ----
 http://lsd-genai-playground-service.card-scout-dev.svc.cluster.local:8321/v1/responses
-model: maas-vllm-inference-1/deepseek-v32
+model: maas-vllm-inference-1/amazon-ergo
 ----
 
 The NetworkPolicy applied below permits the Dev Spaces namespaces to reach only the native API port (8321), without editing the operator-owned policy or opening its metrics port.
 
-This is the native OpenShift AI agent backend. OpenCode uses the MaaS Chat Completions endpoint for coding; the app uses Responses for model/tool turns. Both reach the same DeepSeek deployment, with separate MaaS credentials.
+This is the native OpenShift AI agent backend. OpenCode uses the MaaS Chat Completions endpoint for coding; the app uses Responses for model/tool turns. Both reach the same Amazon Ergo deployment, with separate MaaS credentials.
 
 [IMPORTANT]
 ====
@@ -86,7 +86,7 @@ include::ROOT:partial$run-cluster.adoc[]
 # Create app identity, storage, subscription and workspace network access.
 oc apply -k deploy/card-scout/access
 # Wait until the requested token-allowance subscription is usable.
-oc wait maassubscription/deepseek-v32-card-scout -n models-as-a-service \
+oc wait maassubscription/amazon-ergo-card-scout -n models-as-a-service \
   --for=condition=Ready --timeout=180s
 # Check the created resources and their status.
 oc get serviceaccount,pvc -n card-scout-dev

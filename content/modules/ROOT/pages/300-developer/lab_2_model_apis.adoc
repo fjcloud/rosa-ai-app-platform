@@ -4,7 +4,7 @@ include::ROOT:partial$pr-preview.adoc[]
 
 == Goal
 
-Test D3, DeepSeek and the native agent independently with `curl | jq`. Check an image prediction, a language response and a real tool call before generating the application.
+Test D3, Amazon Ergo and the native agent independently with `curl | jq`. Check an image prediction, a language response and a real tool call before generating the application.
 
 *Developer · Dev Spaces terminal.* Test each capability before writing the app.
 Format JSON responses with `jq`. Keep the injected MaaS key out of Git, OpenCode
@@ -20,7 +20,7 @@ this fixed Base Set, a fully visible corner without a rarity mark maps to Common
 (Basic Energy). A cropped or unreadable corner remains Uncertain.
 It does not generate a description or estimate market value.
 
-*DeepSeek* generates the Go application in OpenCode and powers the runtime agent.
+*Amazon Ergo* generates the Go application in OpenCode and powers the runtime agent.
 The agent verifies the selected catalogue reference through a read-only MCP tool.
 Its model endpoint is provided by OpenShift AI MaaS.
 
@@ -104,7 +104,7 @@ curl --fail-with-body -sS --max-time 120 "$D3_URL/v1/systemone" \
   -H 'Content-Type: application/json' --data-binary @/tmp/energy-card-decision.json | jq '.answers'
 ----
 
-== Test DeepSeek through MaaS
+== Test Amazon Ergo through MaaS
 
 include::ROOT:partial$run-devspaces.adoc[]
 
@@ -114,7 +114,7 @@ include::ROOT:partial$run-devspaces.adoc[]
 # response.
 curl --fail-with-body -sS --max-time 180 "${OPENAI_BASE_URL}/chat/completions" \
   -H "Authorization: Bearer $OPENAI_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"model":"deepseek-v32","messages":[{"role":"user","content":"In one sentence, explain why a trading card rarity is different from its market value."}],"max_tokens":1024}' | jq '{model,answer:.choices[0].message.content,usage}'
+  -d '{"model":"amazon-ergo","messages":[{"role":"user","content":"In one sentence, explain why a trading card rarity is different from its market value."}],"max_tokens":8192}' | jq '{model,answer:.choices[0].message.content,usage}'
 ----
 
 Expect an actual answer and measured usage. If you receive a quota error, check the MaaS subscription and Bedrock quotas.
@@ -146,11 +146,11 @@ include::ROOT:partial$run-devspaces.adoc[]
 PROVIDER_DATA=$(jq -cn --arg key "$OPENAI_API_KEY" '{vllm_api_token:$key}')
 # Build a native Responses request that requires the named, read-only MCP price tool.
 jq -n --arg mcp "$CARD_SCOUT_URL/mcp" '{
-  model:"maas-vllm-inference-1/deepseek-v32",
+  model:"maas-vllm-inference-1/amazon-ergo",
   input:"Use get_card_market_data once for item-104. Report its exact catalogue identity and Cardmarket EUR trend, 7-day average, update timestamp and source. Do not invent missing prices.",
   tools:[{type:"mcp",server_label:"card_scout_market",server_url:$mcp,require_approval:"never",allowed_tools:["get_card_market_data"]}],
   tool_choice:{type:"mcp",server_label:"card_scout_market",name:"get_card_market_data"},
-  max_infer_iters:4,reasoning:{effort:"none"},store:false
+  max_infer_iters:4,reasoning:{effort:"medium"},max_output_tokens:8192,store:false
 }' > /tmp/card-scout-agent.json
 # Ask the native OpenShift AI agent to execute the required catalogue tool; jq displays its
 # evidence.

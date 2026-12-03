@@ -4,7 +4,7 @@ include::ROOT:partial$pr-preview.adoc[]
 
 == Goal
 
-Open a browser workspace with the app template, CLI tools and OpenCode configured for DeepSeek. Sign in as `dev` to use the platform prepared in Act 1.
+Open a browser workspace with the app template, CLI tools and OpenCode configured for Amazon Ergo. Sign in as `dev` to use the platform prepared in Act 1.
 
 [NOTE]
 ====
@@ -77,7 +77,7 @@ to inspect, not proof that the IDE is ready.
 ** A terminal at the bottom
 ** OpenCode available on `PATH` (injected by Dev Spaces, not by the template)
 +
-Use OpenCode in the terminal to call DeepSeek V3.2.
+Use OpenCode in the terminal to call Amazon Ergo 1.0.
 
 If the editor opens in *Restricted Mode*, click *Manage* in the banner, then
 *Trust*. The IDE may reload before its terminal becomes available.
@@ -148,7 +148,7 @@ opencode --version && command -v gitpop && echo "GIT_SERVER=$GIT_SERVER"
 GIT_SERVER=https://git.<workshop-domain>
 ----
 
-. Check the project model configuration against the platform. The template's `opencode.json` wins over the platform file; both should pin DeepSeek through MaaS. This file contains environment references; it contains no key. From the workspace terminal:
+. Check the project model configuration against the platform. The template's `opencode.json` wins over the platform file; both should pin Amazon Ergo through MaaS. This file contains environment references; it contains no key. From the workspace terminal:
 +
 include::ROOT:partial$run-devspaces.adoc[]
 
@@ -165,7 +165,7 @@ if ! git diff --quiet HEAD -- opencode.json; then
   git add opencode.json
   # Commit the configuration change using the workshop developer identity.
   git -c user.name="Workshop Developer" -c user.email="dev@workshop.local" \
-    commit -m "Use DeepSeek through the workshop MaaS gateway"
+    commit -m "Use Amazon Ergo through the workshop MaaS gateway"
 fi
 ----
 +
@@ -181,7 +181,7 @@ workspace and application permissions; it does not administer the cluster.
 == Model configuration
 
 OpenCode uses the project `opencode.json`. Inspect it to confirm the model is
-`deepseek/deepseek-v32` and the URL and key are environment references:
+`maas/amazon-ergo` and the URL and key are environment references:
 
 include::ROOT:partial$run-devspaces.adoc[]
 
@@ -210,7 +210,7 @@ jq -r .model opencode.json
 ----
 1.x.x
 GIT_SERVER=https://git.<workshop-domain>
-deepseek/deepseek-v32
+maas/amazon-ergo
 ----
 
 Your Dev Space is running and the scoped identity and model configuration are ready. Test inference next.

@@ -20,7 +20,7 @@ data:
           "id": "opencodeai/opencode",
           "name": "OpenCode",
           "publisher": "opencode.ai",
-          "description": "Open-source terminal AI coding agent, pre-wired to DeepSeek V3.2 through OpenShift AI MaaS.",
+          "description": "Open-source terminal AI coding agent, pre-wired to Amazon Ergo 1.0 through OpenShift AI MaaS.",
           "docsUrl": "https://opencode.ai",
           "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/opencode.svg",
           "tags": ["Tech-Preview"]

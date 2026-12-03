@@ -38,7 +38,7 @@ def node_icon(title):
         (('argo cd', 'openshift gitops'), 'gitops'), (('registry',), 'registry'),
         (('opencode', 'curl'), 'code'), (('credential', 'provider key'), 'key'),
         (('maas', 'gateway', 'internal service'), 'gateway'),
-        (('foundry', 'deepseek'), 'cloud'),
+        (('bedrock', 'amazon ergo'), 'cloud'),
         (('d3', 'qwen', 'llminferenceservice'), 'model'),
         (('agent',), 'inference'), (('mcp', 'check price'), 'search'),
         (('metrics', 'monitoring', 'dashboards', 'capacity', 'quota', 'governance'), 'metrics'),
@@ -146,9 +146,9 @@ class Diagram:
 def architecture():
     d = Diagram('Card Scout on ROSA', 'Code with a managed LLM. Classify images locally. Verify prices through an agent.', 920)
     rows = [
-        (145, '1  Build the Go application', [('OpenShift Dev Spaces', ['OpenCode + app contract', 'AGENTS.md']), ('OpenShift AI MaaS', ['Coding key + token quota']), ('DeepSeek on Bedrock', ['Managed model in AWS'])]),
+        (145, '1  Build the Go application', [('OpenShift Dev Spaces', ['OpenCode + app contract', 'AGENTS.md']), ('OpenShift AI MaaS', ['Coding key + token quota']), ('Amazon Ergo on Bedrock', ['Managed model in AWS'])]),
         (375, '2  Analyze the collection', [('Browser + Go proxy', ['One prepared platform API']), ('Card Scout platform', ['Fixed images, state + rules']), ('d3-mini on one T4', ['Card kind + rarity symbol'])]),
-        (605, '3  Verify a selected card', [('Card Scout platform', ['Separate runtime MaaS key']), ('OpenShift AI agent', ['DeepSeek through MaaS']), ('Read-only MCP tool', ['TCGdex identity + prices'])]),
+        (605, '3  Verify a selected card', [('Card Scout platform', ['Separate runtime MaaS key']), ('OpenShift AI agent', ['Amazon Ergo through MaaS']), ('Read-only MCP tool', ['TCGdex identity + prices'])]),
     ]
     for n, (y, label, boxes) in enumerate(rows):
         d.group(20, y, 1080, 210, label)
@@ -215,7 +215,7 @@ def maas_access():
     d.group(780, 155, 320, 440, 'Amazon Bedrock', external=True)
     d.node('client', 55, 230, 'Model client', ['OpenCode / native agent', 'Uses a MaaS key'], w=255, h=150)
     d.node('maas', 425, 230, 'OpenShift AI MaaS', ['Authenticate + enforce quota'], w=275, h=150, accent=True)
-    d.node('provider', 800, 230, 'DeepSeek', ['Managed AWS endpoint'], w=280, h=150)
+    d.node('provider', 800, 230, 'Amazon Ergo', ['Managed AWS endpoint'], w=280, h=150)
     d.edge(('client', 'r'), ('maas', 'l'), label='MaaS key', at=(367, 279))
     d.edge(('maas', 'r'), ('provider', 'l'), label='Bedrock key', at=(750, 279))
     d.node('secret', 425, 455, 'Provider key', ['Cluster Secret', 'Never sent to workspaces'], w=275, h=135)
@@ -227,7 +227,7 @@ def maas_access():
 def workflow():
     d = Diagram('Card Scout: analyze, then verify', 'The generated Go app calls a fixed platform API; models and credentials stay on the platform.', 760)
     rows = [(145, '1  Analyze the batch', [('105 source images', ['102 Pokémon + 3 controls']), ('D3 vision decisions', ['Card kind + rarity symbol']), ('Ranked card feed', ['Common, Uncommon, Rare'])]),
-            (410, '2  Check a selected Pokémon card', [('Select Check price', ['One eligible card at a time']), ('Native OpenShift AI agent', ['DeepSeek through MaaS']), ('Read-only MCP tool', ['TCGdex catalogue + prices'])])]
+            (410, '2  Check a selected Pokémon card', [('Select Check price', ['One eligible card at a time']), ('Native OpenShift AI agent', ['Amazon Ergo through MaaS']), ('Read-only MCP tool', ['TCGdex catalogue + prices'])])]
     for n, (y, label, nodes) in enumerate(rows):
         d.group(20, y, 1080, 220, label)
         for j, (title, body) in enumerate(nodes):

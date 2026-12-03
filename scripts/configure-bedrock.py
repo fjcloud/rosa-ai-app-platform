@@ -8,7 +8,7 @@ import subprocess
 import urllib.error
 import urllib.request
 
-MODEL_ID = "deepseek.v3.2"
+MODEL_ID = "us.amazon.ergo-1.0"
 NAMESPACE = "llm-serving"
 SECRET_NAME = "bedrock-provider-key"
 
@@ -25,7 +25,8 @@ def check_chat(host, token):
         data=json.dumps({
             "model": MODEL_ID,
             "messages": [{"role": "user", "content": "Reply with one short sentence."}],
-            "max_tokens": 1024,
+            "max_tokens": 8192,
+            "reasoning_effort": "medium",
         }).encode(),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )

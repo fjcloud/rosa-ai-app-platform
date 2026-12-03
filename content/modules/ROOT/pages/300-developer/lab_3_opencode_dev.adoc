@@ -14,7 +14,7 @@ The application is an English UI and a same-origin proxy to one prepared API.
 ====
 *Persona:* Developer +
 *Time:* 25–35 minutes +
-*Outcome:* An app generated from scratch by DeepSeek in OpenCode, built by Tekton
+*Outcome:* An app generated from scratch by Amazon Ergo in OpenCode, built by Tekton
 and delivered through Argo CD.
 ====
 
@@ -147,6 +147,6 @@ ROUTE=$(oc get route "$APP_NAME" -n "${APP_NAME}-dev" -o jsonpath='{.spec.host}'
 curl --fail-with-body -sS "https://${ROUTE}/healthz" | jq .
 ----
 
-You have generated an app from scratch with DeepSeek, analyzed real images on the T4, checked a price through the native agent and shipped a second revision through the same delivery path.
+You have generated an app from scratch with Amazon Ergo, analyzed real images on the T4, checked a price through the native agent and shipped a second revision through the same delivery path.
 
 Continue to *Act 3 — Observe and evaluate*.

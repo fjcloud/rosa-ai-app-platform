@@ -191,4 +191,4 @@ If a navigation item is missing, stay in the cluster terminal: check DSC readine
 The documented https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/installing_and_uninstalling_openshift_ai_self-managed/accessing-the-dashboard_install[dashboard access procedure]
 uses the same application launcher and OpenShift credentials.
 
-Continue to xref:200-platform/lab_4_bedrock.adoc[Lab 1.4 — Connect DeepSeek on Amazon Bedrock].
+Continue to xref:200-platform/lab_4_bedrock.adoc[Lab 1.4 — Connect Amazon Ergo on Amazon Bedrock].

@@ -34,8 +34,8 @@ def completion():
     key = base64.b64decode(secret['OPENAI_API_KEY']).decode()
     require(endpoint == 'https://' + resource('gateway', 'maas-default-gateway', 'openshift-ingress')['spec']['listeners'][0]['hostname'] + '/v1', 'Workspace uses the MaaS HTTPS base URL')
     request = urllib.request.Request(endpoint + '/chat/completions', data=json.dumps({
-        'model': 'deepseek-v32', 'messages': [{'role': 'user', 'content': 'Reply with ROSA_WORKSHOP_OK.'}],
-        'max_tokens': 1024,
+        'model': 'amazon-ergo', 'messages': [{'role': 'user', 'content': 'Reply with ROSA_WORKSHOP_OK.'}],
+        'max_tokens': 8192,
     }).encode(), headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
     with urllib.request.urlopen(request, timeout=180) as response:
         result = json.load(response)
@@ -72,12 +72,12 @@ def platform():
     che = resource('checluster', 'devspaces', 'openshift-operators')
     require(che.get('status', {}).get('chePhase') == 'Active', 'Dev Spaces Active')
     cm = resource('configmap', 'opencode-workspace-config', 'openshift-operators')
-    require(json.loads(cm['data']['opencode.json'])['model'] == 'deepseek/deepseek-v32', 'Platform pins the MaaS-published DeepSeek model')
+    require(json.loads(cm['data']['opencode.json'])['model'] == 'maas/amazon-ergo', 'Platform pins the MaaS-published Amazon Ergo model')
     for kind, name, ns in [('externalprovider.inference.opendatahub.io', 'bedrock', 'llm-serving'),
-                            ('externalmodel.inference.opendatahub.io', 'deepseek-v32', 'llm-serving'),
-                            ('maasmodelref', 'deepseek-v32', 'llm-serving')]:
+                            ('externalmodel.inference.opendatahub.io', 'amazon-ergo', 'llm-serving'),
+                            ('maasmodelref', 'amazon-ergo', 'llm-serving')]:
         require(resource(kind, name, ns).get('status', {}).get('phase') == 'Ready', kind + ' Ready')
-    for kind, name in [('maasauthpolicy', 'deepseek-v32-access'), ('maassubscription', 'deepseek-v32-workshop')]:
+    for kind, name in [('maasauthpolicy', 'amazon-ergo-access'), ('maassubscription', 'amazon-ergo-workshop')]:
         require(resource(kind, name, 'models-as-a-service').get('status', {}).get('phase') == 'Active', kind + ' Active')
     provider = resource('secret', 'bedrock-provider-key', 'llm-serving')
     workspace = resource('secret', 'ai-provider-openai-api-key', 'openshift-operators')
@@ -89,7 +89,7 @@ def platform():
     secret = resource('secret', 'ai-provider-openai-api-key', 'openshift-operators')['data']
     endpoint = base64.b64decode(secret['OPENAI_BASE_URL']).decode().rstrip('/')
     invalid = urllib.request.Request(endpoint + '/chat/completions', data=json.dumps({
-        'model': 'deepseek-v32', 'messages': [{'role': 'user', 'content': 'Hello'}], 'max_tokens': 16,
+        'model': 'amazon-ergo', 'messages': [{'role': 'user', 'content': 'Hello'}], 'max_tokens': 8192,
     }).encode(), headers={'Content-Type': 'application/json', 'Authorization': 'Bearer invalid-workshop-key'})
     try:
         with urllib.request.urlopen(invalid, timeout=30):
@@ -206,7 +206,7 @@ def model_apis():
     require(pokemon['rarity_symbol']['choice'] == 'star', 'D3 reads the Charizard rarity star')
     require(control['card_kind']['choice'] == 'pokemon_tcg' and control['rarity_symbol']['choice'] == 'none',
             'D3 recognizes the Basic Energy card and its absent rarity mark')
-    require(bool(chat['answer']) and chat['usage']['total_tokens'] > 0, 'Developer MaaS key reaches DeepSeek with real token usage')
+    require(bool(chat['answer']) and chat['usage']['total_tokens'] > 0, 'Developer MaaS key reaches Amazon Ergo with real token usage')
     require(native['status'] == 'completed' and bool(native['output']), 'Native OpenShift AI Responses completed from Dev Spaces')
     calls = [entry for entry in native['output'] if entry.get('type') == 'mcp_call'
              and entry.get('name') == 'get_card_market_data' and not entry.get('error')]

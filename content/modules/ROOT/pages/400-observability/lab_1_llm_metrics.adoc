@@ -49,7 +49,7 @@ wide enough to include the action; cached analysis/research does not produce a
 new model call. A quiet graph is not by itself a monitoring failure.
 ====
 
-The captures show the dashboard from the ARO edition. In ROSA, the DeepSeek model ID is `deepseek-v32` and the EC2 node names differ.
+The captures show the dashboard from the ARO edition. In ROSA, the Amazon Ergo model ID is `amazon-ergo` and the EC2 node names differ.
 
 .Token consumption and accepted requests, split by subscription
 image::card-scout-dashboard-tokens.png["OpenShift dashboard with the Last 1 hour range and separate coding and runtime token series",align="center",link=self]
@@ -59,11 +59,11 @@ image::card-scout-dashboard-tokens.png["OpenShift dashboard with the Last 1 hour
 [cols="2,3",options="header"]
 |===
 | Look at | What to identify
-| Model tokens by subscription | Compare `deepseek-v32-workshop` (OpenCode/coding) with `deepseek-v32-card-scout` (app/Playground research). These are cumulative totals combining input and output tokens.
+| Model tokens by subscription | Compare `amazon-ergo-workshop` (OpenCode/coding) with `amazon-ergo-card-scout` (app/Playground research). These are cumulative totals combining input and output tokens.
 | Model requests accepted by quota checks | Find the activity around generation and price checks.
 | Quota rejections (HTTP 429) | Check whether MaaS rejected requests. Zero rejections is normal; no quota test is required. Bedrock has a separate tokens-per-minute limit.
 | D3 completed scoring requests / request latency p95 / queued requests | Find the batch-analysis activity. D3 scores images rather than generating text tokens; latency can be empty when no requests completed in the recent window.
-| T4 utilization / memory | Compare the batch activity with quieter periods. Model memory remains allocated while idle. DeepSeek runs on Bedrock, so a coding request does not use this T4.
+| T4 utilization / memory | Compare the batch activity with quieter periods. Model memory remains allocated while idle. Amazon Ergo runs on Bedrock, so a coding request does not use this T4.
 | Scrape health | `1` means the monitoring target is reachable. A missing series or `0` needs investigation.
 |===
 
@@ -78,10 +78,10 @@ image::card-scout-dashboard-gpu.png["T4 utilization spike during classification 
 . Keep the dashboard open in one tab and *Card Scout* in another.
 . Choose an analyzed Pokémon card whose price you have not checked yet and click
   *Check price*. Note the time.
-. After the next scrapes, find the increase for `deepseek-v32-card-scout` in the
+. After the next scrapes, find the increase for `amazon-ergo-card-scout` in the
   token and request panels. The coding subscription should not increase because
   of this action.
-. Compare with the T4 panels: price research uses DeepSeek and the MCP tool,
+. Compare with the T4 panels: price research uses Amazon Ergo and the MCP tool,
   while D3 was used earlier for image classification.
 
 Completed analysis and successful price research are cached. Reopening saved

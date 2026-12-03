@@ -3,7 +3,7 @@
 # on a fresh home, preventing the Red Hat UDI entrypoint from initializing it.
 # OPENCODE_CONFIG selects the managed file; writable state stays on the home PVC.
 #
-# OpenCode calls DeepSeek through MaaS. Only the gateway URL and a MaaS key
+# OpenCode calls Amazon Ergo through MaaS. Only the gateway URL and a MaaS key
 # enter workspaces; the Bedrock provider key stays in llm-serving.
 apiVersion: v1
 kind: ConfigMap
@@ -43,9 +43,9 @@ data:
     {
       "$schema": "https://opencode.ai/config.json",
       "provider": {
-        "deepseek": {
+        "maas": {
           "npm": "@ai-sdk/openai-compatible",
-          "name": "DeepSeek V3.2",
+          "name": "OpenShift AI MaaS",
           "options": {
             "baseURL": "{env:OPENAI_BASE_URL}",
             "apiKey": "{env:OPENAI_API_KEY}",
@@ -53,26 +53,27 @@ data:
             "timeout": 600000
           },
           "models": {
-            "deepseek-v32": {
-              "name": "DeepSeek V3.2",
+            "amazon-ergo": {
+              "name": "Amazon Ergo 1.0",
               "limit": {
                 "context": 131072,
                 "output": 8192
-              }
+              },
+              "options": { "reasoningEffort": "medium" }
             }
           }
         }
       },
-      "model": "deepseek/deepseek-v32",
+      "model": "maas/amazon-ergo",
       "autoupdate": false
     }
   opencode.jsonc: |
     {
       "$schema": "https://opencode.ai/config.json",
       "provider": {
-        "deepseek": {
+        "maas": {
           "npm": "@ai-sdk/openai-compatible",
-          "name": "DeepSeek V3.2",
+          "name": "OpenShift AI MaaS",
           "options": {
             "baseURL": "{env:OPENAI_BASE_URL}",
             "apiKey": "{env:OPENAI_API_KEY}",
@@ -80,16 +81,17 @@ data:
             "timeout": 600000
           },
           "models": {
-            "deepseek-v32": {
-              "name": "DeepSeek V3.2",
+            "amazon-ergo": {
+              "name": "Amazon Ergo 1.0",
               "limit": {
                 "context": 131072,
                 "output": 8192
-              }
+              },
+              "options": { "reasoningEffort": "medium" }
             }
           }
         }
       },
-      "model": "deepseek/deepseek-v32",
+      "model": "maas/amazon-ergo",
       "autoupdate": false
     }

@@ -30,8 +30,8 @@ class WorkspaceConfig(unittest.TestCase):
         self.assertEqual(config.parent, mount)
         self.assertIn(config.name, model['data'])
         payload = json.loads(model['data'][config.name])
-        self.assertEqual(payload['model'], 'deepseek/deepseek-v32')
-        self.assertEqual(payload['provider']['deepseek']['options']['apiKey'], '{env:OPENAI_API_KEY}')
+        self.assertEqual(payload['model'], 'maas/amazon-ergo')
+        self.assertEqual(payload['provider']['maas']['options']['apiKey'], '{env:OPENAI_API_KEY}')
         self.assertEqual(env['XDG_DATA_HOME'], '/home/user/.local/share')
         self.assertEqual(env['XDG_STATE_HOME'], '/home/user/.local/state')
 

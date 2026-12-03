@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Mint a MaaS API key bound to deepseek-v32-workshop and store it as OPENAI_API_KEY
+# Mint a MaaS API key bound to amazon-ergo-workshop and store it as OPENAI_API_KEY
 # for Dev Spaces (OpenCode). Requires cluster-admin (or any user
-# in a group listed on MaaSSubscription/deepseek-v32-workshop).
+# in a group listed on MaaSSubscription/amazon-ergo-workshop).
 set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=../cluster-env.sh
@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/../cluster-env.sh"
 
 SECRET_NS="${SECRET_NS:-openshift-operators}"
 SECRET_NAME="${SECRET_NAME:-ai-provider-openai-api-key}"
-MAAS_SUBSCRIPTION="${MAAS_SUBSCRIPTION:-deepseek-v32-workshop}"
+MAAS_SUBSCRIPTION="${MAAS_SUBSCRIPTION:-amazon-ergo-workshop}"
 KEY_NAME="${KEY_NAME:-workshop-opencode}"
 
 if ! TOKEN="$(oc whoami -t 2>/dev/null)" || [[ -z "$TOKEN" ]]; then

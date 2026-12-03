@@ -28,9 +28,9 @@ def main():
     if not role:
         raise RuntimeError('MLflow integration role is unavailable')
     runtime.binding('card-scout-mlflow', role, APP)
-    oc('wait', 'maassubscription/deepseek-v32-card-scout', '-n', 'models-as-a-service', '--for=condition=Ready', '--timeout=180s')
+    oc('wait', 'maassubscription/amazon-ergo-card-scout', '-n', 'models-as-a-service', '--for=condition=Ready', '--timeout=180s')
     user_token = oc('whoami', '-t')
-    key = request('https://maas.' + domain + '/maas-api/v1/api-keys', user_token, {'name': 'card-scout-runtime', 'description': 'Card Scout native agent', 'subscription': 'deepseek-v32-card-scout', 'expiresIn': '24h'})
+    key = request('https://maas.' + domain + '/maas-api/v1/api-keys', user_token, {'name': 'card-scout-runtime', 'description': 'Card Scout native agent', 'subscription': 'amazon-ergo-card-scout', 'expiresIn': '24h'})
     value = key.get('key') or key.get('apiKey')
     if not value:
         raise RuntimeError('MaaS returned no runtime key')
@@ -44,7 +44,7 @@ def main():
     apply({'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': 'card-scout-config', 'namespace': APP}, 'data': {
         'CARD_SCOUT_URL': service, 'CARD_MCP_URL': service + '/mcp',
         'AGENT_URL': 'http://lsd-genai-playground-service.' + APP + '.svc.cluster.local:8321/v1',
-        'AGENT_MODEL': 'maas-vllm-inference-1/deepseek-v32',
+        'AGENT_MODEL': 'maas-vllm-inference-1/amazon-ergo',
         'DECISION_URL': 'http://d3-mini.decision-serving.svc.cluster.local:8080/v1/systemone', 'DECISION_MODEL': 'vllm-sr/d3-mini',
         'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT': mlflow + '/v1/traces', 'MLFLOW_EXPERIMENT_ID': experiment, 'MLFLOW_WORKSPACE': APP}})
     entry = json.dumps({'url': 'https://card-scout-tools-' + APP + '.' + domain + '/mcp', 'description': 'Verify English Base Set cards and retrieve dated catalogue market references, distinct from 1st Edition valuations.'})

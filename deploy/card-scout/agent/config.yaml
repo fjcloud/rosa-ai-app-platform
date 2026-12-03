@@ -18,7 +18,7 @@ providers:
     config:
       api_token: ${env.VLLM_API_TOKEN_1:=fake}
       base_url: ${env.MAAS_URL}
-      max_tokens: ${env.VLLM_MAX_TOKENS_1:=4096}
+      max_tokens: ${env.VLLM_MAX_TOKENS_1:=8192}
       tls_verify: ${env.VLLM_TLS_VERIFY:=true}
   vector_io:
   - provider_id: faiss
@@ -118,10 +118,10 @@ registered_resources:
     metadata:
       embedding_dimension: 768
   - provider_id: maas-vllm-inference-1
-    model_id: deepseek-v32
+    model_id: amazon-ergo
     model_type: llm
     metadata:
-      display_name: deepseek-v32
+      display_name: amazon-ergo
   vector_stores: []
 external_providers_dir: /opt/app-root/.llama/providers.d
 server:

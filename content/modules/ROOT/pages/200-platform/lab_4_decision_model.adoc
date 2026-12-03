@@ -4,7 +4,7 @@ include::ROOT:partial$pr-preview.adoc[]
 
 == Goal
 
-Serve a focused image-decision model on the local T4. Unlike DeepSeek, D3 selects among supplied choices and returns probabilities: here it identifies Pokémon cards and their printed rarity symbols.
+Serve a focused image-decision model on the local T4. Unlike Amazon Ergo, D3 selects among supplied choices and returns probabilities: here it identifies Pokémon cards and their printed rarity symbols.
 
 [NOTE]
 ====
@@ -13,7 +13,7 @@ Serve a focused image-decision model on the local T4. Unlike DeepSeek, D3 select
 *Requires:* ROSA HCP 4.22+, cluster-admin, AWS permissions, CPU headroom and T4 capacity.
 ====
 
-d3-mini is a 4.54B-parameter community decision model from https://huggingface.co/vllm-sr/d3-mini[vLLM Semantic Router], Apache-2.0 licensed. It returns choices or ordinal scores without generating a paragraph. OpenShift AI/KServe manages its native runtime. DeepSeek remains the managed language model.
+d3-mini is a 4.54B-parameter community decision model from https://huggingface.co/vllm-sr/d3-mini[vLLM Semantic Router], Apache-2.0 licensed. It returns choices or ordinal scores without generating a paragraph. OpenShift AI/KServe manages its native runtime. Amazon Ergo remains the managed language model.
 
 The published runtime is built from the *Red Hat AI Inference Server* image `registry.redhat.io/rhaii/vllm-cuda-rhel9:3.5.0`, pinned by digest in `deploy/decision/runtime/Dockerfile`. It adds the pinned vLLM Semantic Router decision engine. The resulting image is built before the workshop and pinned by digest in `servingruntime.yaml`.
 

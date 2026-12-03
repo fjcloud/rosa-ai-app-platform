@@ -54,7 +54,7 @@ just to make administrator screens visible.
 
 Open *Red Hat OpenShift AI → Gen AI studio → Playground*. Select project
 `card-scout-dev`. In *Settings → Model*, select
-`maas-vllm-inference-1/deepseek-v32` and *Card Scout runtime*.
+`maas-vllm-inference-1/amazon-ergo` and *Card Scout runtime*.
 
 image::card-scout-playground-model.png[Playground model and Card Scout runtime subscription]
 

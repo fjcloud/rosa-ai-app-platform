@@ -1,20 +1,24 @@
-= Lab 1.4 — Connect DeepSeek on Amazon Bedrock
+= Lab 1.4 — Connect Amazon Ergo on Amazon Bedrock
 
 include::ROOT:partial$pr-preview.adoc[]
 
 == Goal
 
 Connect a managed language model for OpenCode and the Card Scout agent.
-DeepSeek V3.2 runs on Amazon Bedrock. The ROSA GPU remains available for
+Amazon Ergo 1.0 runs on Amazon Bedrock. The ROSA GPU remains available for
 d3-mini, which will classify card images in Lab 1.6.
 
 == Verify access and register the provider
 
 The lab's AWS session must be allowed to invoke
-https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-deepseek-deepseek-v3-2.html[DeepSeek V3.2]
+https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html[Amazon Ergo 1.0]
 and call the Bedrock API with a bearer token. This exercise uses the
 `bedrock-runtime` OpenAI-compatible Chat Completions endpoint in `us-east-1`.
-The Bedrock inference region is independent of the ROSA worker region.
+The request uses the US cross-Region inference profile `us.amazon.ergo-1.0`.
+IAM and any organization policies must allow invocation of this profile and
+the model in its destination Regions. AWS documents the required permissions
+and the minimum output budget of 8,192 tokens in its
+https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html[Ergo coding tools guide].
 
 include::ROOT:partial$run-cluster.adoc[]
 
@@ -41,11 +45,10 @@ https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-generate.html[AWS 
 [NOTE]
 ====
 *Allow up to 2 minutes* for the chat request and provider reconciliation. If
-Bedrock denies access, check model availability, IAM permissions and any
-first-use model terms with the facilitator. If inference later returns an
+Bedrock denies access, check the inference profile, IAM permissions and allowed destination Regions with the facilitator. If inference later returns an
 expired-key error, renew the AWS lab session if needed and rerun
 `configure-bedrock.py`. The short-term key expires with the AWS session or after
 12 hours, whichever comes first.
 ====
 
-Continue to xref:200-platform/lab_3_openshift_ai_overview.adoc[Lab 1.5 — Publish DeepSeek through MaaS].
+Continue to xref:200-platform/lab_3_openshift_ai_overview.adoc[Lab 1.5 — Publish Amazon Ergo through MaaS].

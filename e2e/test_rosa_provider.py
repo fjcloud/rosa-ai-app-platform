@@ -28,7 +28,11 @@ class RosaProvider(unittest.TestCase):
             bedrock.check_chat(host, "test-key")
         request = send.call_args.args[0]
         self.assertEqual(request.full_url, f"https://{host}{route['path']}")
-        self.assertEqual(json.loads(request.data)["model"], route["targetModel"])
+        payload = json.loads(request.data)
+        self.assertEqual(route["targetModel"], "us.amazon.ergo-1.0")
+        self.assertEqual(payload["model"], route["targetModel"])
+        self.assertGreaterEqual(payload["max_tokens"], 8192)
+        self.assertEqual(payload["reasoning_effort"], "medium")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
         secret, provider = bedrock.provider_resources(host, "test-key")["items"]
         self.assertEqual(provider["metadata"]["name"], route["ref"]["name"])

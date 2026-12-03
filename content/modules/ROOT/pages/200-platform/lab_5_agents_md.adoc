@@ -34,7 +34,7 @@ The Card Scout template is on its own branch: https://github.com/fjcloud/go-app-
 | Fixed acceptance tests with fixture data, plus the real-platform check.
 
 | `opencode.json`
-| The template pins `deepseek/deepseek-v32`. The key and base URL stay `$OPENAI_API_KEY` and `$OPENAI_BASE_URL`.
+| The template pins `maas/amazon-ergo`. The key and base URL stay `$OPENAI_API_KEY` and `$OPENAI_BASE_URL`.
 
 | `devfile.yaml`
 | Dev Spaces workspace with the ephemeral Git client and a local-only test browser.
@@ -148,7 +148,7 @@ image::cicd-gitops.svg["Prompt to deployment",align="center",link=self]
 
 == Confirm OpenCode is configured for MaaS
 
-OpenCode is injected from the AI tool registry enabled in Lab 1.3. The *binary* comes from the platform. The platform model pin is the ConfigMap. The project and platform files both pin DeepSeek through MaaS. Lab 2.1 checks they agree.
+OpenCode is injected from the AI tool registry enabled in Lab 1.3. The *binary* comes from the platform. The platform model pin is the ConfigMap. The project and platform files both pin Amazon Ergo through MaaS. Lab 2.1 checks they agree.
 
 include::ROOT:partial$run-cluster.adoc[]
 
@@ -160,7 +160,7 @@ oc get configmap opencode-workspace-config -n openshift-operators \
   -o jsonpath='{.data.opencode\.json}' | jq .
 ----
 
-You should see `baseURL` `{env:OPENAI_BASE_URL}`, Bearer authentication, provider name `DeepSeek V3.2`, model id `deepseek-v32`, and `"model": "deepseek/deepseek-v32"`.
+You should see `baseURL` `{env:OPENAI_BASE_URL}`, Bearer authentication, provider `OpenShift AI MaaS`, model id `amazon-ergo`, and `"model": "maas/amazon-ergo"`.
 
 == Developer handoff ready
 
@@ -168,8 +168,8 @@ You should see `baseURL` `{env:OPENAI_BASE_URL}`, Bearer authentication, provide
 |===
 | Component | Status
 
-| Bedrock model `deepseek.v3.2`
-| ✅ Published as `deepseek-v32` through OpenShift AI MaaS
+| Bedrock model `us.amazon.ergo-1.0`
+| ✅ Published as `amazon-ergo` through OpenShift AI MaaS
 
 | Dev Spaces
 | ✅ Active; launch starts in Lab 2.1
