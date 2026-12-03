@@ -38,6 +38,13 @@ def check_chat(host, token):
         with urllib.request.build_opener(NoRedirect()).open(request, timeout=90) as response:
             payload = json.load(response)
     except urllib.error.HTTPError as error:
+        # Match the AWS policy diagnostic without surfacing account IDs,
+        # principal information or the provider's raw error body.
+        if b"explicit deny in a service control policy" in error.read(16384).lower():
+            raise RuntimeError(
+                "AWS Organizations blocks bedrock:InvokeModel for this Ergo profile. "
+                "Ask the facilitator for a lab account that allows Ergo inference."
+            ) from None
         raise RuntimeError(
             f"Bedrock Chat Completions returned HTTP {error.code}. "
             "Check the Ergo US inference profile, allowed destination Regions, "

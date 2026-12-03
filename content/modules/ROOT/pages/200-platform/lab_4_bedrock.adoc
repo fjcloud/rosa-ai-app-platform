@@ -44,9 +44,10 @@ https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-generate.html[AWS 
 
 [NOTE]
 ====
-*Allow up to 2 minutes* for the chat request and provider reconciliation. If
-Bedrock denies access, check the inference profile, IAM permissions and allowed destination Regions with the facilitator. If inference later returns an
-expired-key error, renew the AWS lab session if needed and rerun
+*Allow up to 2 minutes* for the chat request and provider reconciliation.
+If AWS reports an explicit deny in a service control policy (SCP), the
+facilitator must provide an AWS lab account that allows Ergo inference.
+For an expired-key error, renew the AWS session if needed and rerun
 `configure-bedrock.py`. The short-term key expires with the AWS session or after
 12 hours, whichever comes first.
 ====

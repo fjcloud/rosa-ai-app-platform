@@ -2,7 +2,8 @@
 
 ROSA Card Scout reuses the ARO application contract, dataset, d3-mini image
 and platform tests. OpenCode and the agent use Amazon Ergo through MaaS.
-The AWS environment still needs a fresh end-to-end run.
+The [December RHDP preflight](results/rosa-rhdp-20261203/README.md) verified
+onboarding and found two blockers for the end-to-end run.
 
 ## Local
 

@@ -20,6 +20,22 @@ and EC2 capacity for one `m6a.2xlarge` CPU worker and one `g4dn.2xlarge` T4
 worker in existing private subnets. The default profile uses On-Demand workers
 and EBS `gp3-csi` volumes.
 
+Before assigning a lab, verify the cluster release and run a short request
+from the bastion with the actual AWS lab identity. A visible inference profile
+can still reject invocation under an AWS Organizations policy.
+
+[source,sh]
+----
+# Expect a completed OpenShift release of 4.22 or later.
+oc get clusterversion version -o json | jq -r '[.status.history[] | select(.state == "Completed")][0].version'
+# Treat an AWS request failure as a failed check even when formatting with jq.
+set -o pipefail
+# Expect a successful response with token usage.
+aws bedrock-runtime converse --region us-east-1 --model-id us.amazon.ergo-1.0 \
+  --messages '[{"role":"user","content":[{"text":"Reply with READY."}]}]' \
+  --inference-config '{"maxTokens":8192}' --query usage --output json | jq .
+----
+
 == What you build
 
 image::content/modules/ROOT/assets/images/architecture-overview.svg["Card Scout on ROSA",align="center",link=self]

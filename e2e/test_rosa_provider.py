@@ -51,6 +51,17 @@ class RosaProvider(unittest.TestCase):
         self.assertNotIn("private-sample", str(error.exception))
         self.assertNotIn("test-key", str(error.exception))
 
+    def test_bearer_401_can_report_an_organization_policy_denial(self):
+        message = b'{"error":{"message":"private principal with an explicit deny in a service control policy"}}'
+        with patch.object(bedrock.urllib.request, "build_opener") as build_opener:
+            build_opener.return_value.open.side_effect = urllib.error.HTTPError(
+                "https://bedrock-runtime.us-east-1.amazonaws.com", 401, "unauthorized",
+                {}, io.BytesIO(message),
+            )
+            with self.assertRaisesRegex(RuntimeError, "AWS Organizations blocks bedrock:InvokeModel") as error:
+                bedrock.check_chat(bedrock.endpoint("us-east-1"), "test-key")
+        self.assertNotIn("private principal", str(error.exception))
+
     def test_invalid_region_cannot_change_target_host(self):
         for region in ("eu-west-1", "us-east-1.invalid.test/path"):
             with self.subTest(region=region), self.assertRaises(ValueError):

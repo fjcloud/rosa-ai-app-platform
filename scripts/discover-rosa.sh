@@ -13,7 +13,15 @@ cluster_json="$(rosa list clusters -o json | jq -ce --arg api "$api" '
 cluster="$(jq -er '.id | select(test("^[[:alnum:]-]+$"))' <<<"$cluster_json")"
 # Describe by the verified ID to obtain full AWS and HCP settings.
 details="$(rosa describe cluster --cluster "$cluster" -o json)"
-if ! jq -e --arg account "$account" '.hypershift.enabled == true and (.aws.account_id | tostring) == $account' <<<"$details" >/dev/null; then
+# ROSA STS responses can omit aws.account_id. The installer role identifies
+# the account that owns the workers, while billing can belong to another account.
+if ! jq -e --arg account "$account" '
+  def installer_account:
+    (.aws.sts.role_arn // "")
+    | capture("^arn:aws:iam::(?<account>[0-9]{12}):role/.+$").account;
+  (.aws.account_id // installer_account) as $owner |
+  .hypershift.enabled == true and ($owner | tostring) == $account
+' <<<"$details" >/dev/null; then
   echo 'The connected cluster must be ROSA HCP in the assigned AWS account.' >&2
   exit 1
 fi
