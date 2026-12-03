@@ -1,0 +1,55 @@
+= Lab 1.4 — Connect Amazon Ergo on Bedrock
+
+include::ROOT:partial$pr-preview.adoc[]
+
+== Goal
+
+Connect a managed language model for OpenCode and the Card Scout agent.
+Amazon Ergo 1.0 runs on Amazon Bedrock. The ROSA GPU remains available for
+d3-mini, which will classify card images in Lab 1.6.
+
+== Verify access and register the provider
+
+The lab's AWS session must be allowed to invoke
+https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html[Amazon Ergo 1.0]
+and call the Bedrock API with a bearer token. This exercise uses the
+`bedrock-runtime` OpenAI-compatible Chat Completions endpoint in `us-east-1`.
+The request uses the US cross-Region inference profile `us.amazon.ergo-1.0`.
+IAM and any organization policies must allow invocation of this profile and
+the model in its destination Regions. AWS documents the required permissions
+and the minimum output budget of 8,192 tokens in its
+https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html[Ergo coding tools guide].
+
+include::ROOT:partial$run-cluster.adoc[]
+
+[source,sh,role=execute]
+----
+# Confirm the assigned AWS account.
+aws sts get-caller-identity --query Account --output text
+# Create the project that will hold the provider and model.
+oc apply -f deploy/coding/namespace.yaml
+# Install the official AWS short-term token generator in a private environment.
+python3 -m venv state/bedrock
+state/bedrock/bin/pip install -r deploy/coding/requirements.txt
+# Make a short chat request and store the provider key in the cluster Secret.
+state/bedrock/bin/python scripts/configure-bedrock.py --region us-east-1
+# Verify the ExternalProvider without exposing its key.
+oc get externalprovider.inference.opendatahub.io bedrock -n llm-serving
+----
+
+The helper uses the bastion's AWS credentials and makes one short Bedrock chat
+request. It stores only the short-term inference key in `llm-serving`. The AWS
+session and provider key never enter Dev Spaces. See the
+https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-generate.html[AWS token generator guide].
+
+[NOTE]
+====
+*Allow up to 2 minutes* for the chat request and provider reconciliation.
+If AWS reports an explicit deny in a service control policy (SCP), the
+facilitator must provide an AWS lab account that allows Ergo inference.
+For an expired-key error, renew the AWS session if needed and rerun
+`configure-bedrock.py`. The short-term key expires with the AWS session or after
+12 hours, whichever comes first.
+====
+
+Continue to xref:200-platform/lab_3_openshift_ai_overview.adoc[Lab 1.5 — Publish Amazon Ergo through MaaS].

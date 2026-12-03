@@ -1,37 +1,38 @@
-# ROSA workshop validation
+# Workshop validation
 
-Follow the participant guide in the assigned RHDP cluster, then run these checks from an authenticated bastion:
+ROSA Card Scout reuses the ARO application contract, dataset, d3-mini image
+and platform tests. OpenCode and the agent use Amazon Ergo through MaaS.
+The [December RHDP preflight](results/rosa-rhdp-20261203/README.md) verified
+onboarding and found two blockers for the end-to-end run.
 
-```sh
-bash e2e/platform-run.sh
-bash e2e/dev-run.sh
-bash e2e/observability-run.sh
-```
-
-| Check | Evidence |
-| --- | --- |
-| Platform | GPU pool, operators, DSC, Dev Spaces, Qwen LLMInferenceService, MaaS catalog/key and a real completion |
-| Developer | Latest Tekton build, matching image, Argo CD Synced/Healthy, HTTPS application, resources, probes and restricted security |
-| Observability | DCGM/vLLM series, recorded tokens, dashboard and enforced MaaS quota |
-
-Prepare the platform and build the application through the real Dev Spaces workshop first. The developer check creates no simulation pod, namespaces or permission grants. No teardown is performed; the environment remains available until RHDP expiration. The platform check makes a model smoke request.
-
-## Check the real workspace too
+## Local
 
 ```sh
-E2E_NS=<devspaces-namespace> DEV_POD=<workspace-pod> DEV_CONTAINER=dev \
-  bash e2e/dev-run.sh
-```
-
-This also verifies source files, local Go compilation and equality of the workspace, pushed and Argo CD Git revisions. Source is read from `PROJECT_SOURCE` in the workspace. `APP_NAME` defaults to `fortune-cookie`; `EXPECT_UPDATED_APP=true` checks the emoji update from Act 2.
-
-## Local regression checks
-
-```sh
-make test
+python3 -m venv state/test
+state/test/bin/pip install -r e2e/requirements.txt
+make test PYTHON=state/test/bin/python
 make docs
 ```
 
-Tests cover version and worker-capacity preflight, bounded operator waits and scoped developer preparation. Use an already-completed OpenShift 4.22 or later cluster for live checks; preflight rejects older clusters and unfinished upgrades.
+## Assigned ROSA HCP lab
 
-Earlier GPU-capacity/Spot trials and the retired administrator simulation remain in [the pre-cleanup revision](https://github.com/fjcloud/rosa-ai-app-platform/tree/c2cec6da6588e687c2fdfd2f6f81fca6a14f9563). The current path uses the scoped identity prepared in Lab 1.5.
+Follow the guide in order. Use the actual `workshop-admin` and `dev` logins.
+
+1. Complete Lab 1.8. Run `bash e2e/platform-run.sh` as workshop-admin to
+   verify the worker, EBS volumes, provider, MaaS and a real completion.
+2. Open the ROSA template as `dev`. Check the scoped CLI identity and run the
+   API examples independently. From the cluster terminal, `E2E_NS=dev-devspaces
+   DEV_POD=<workspace-pod> python3 e2e/check.py model-apis` repeats the same
+   blocks inside the real workspace and verifies the price tool evidence.
+3. Generate Card Scout with OpenCode. Let it run the starter acceptance suite
+   and ship through Git, Pipelines and GitOps. Verify the app with its
+   `APP_URL=<app-route> npm run test:live` in the workspace.
+4. Run `bash e2e/dev-run.sh` as workshop-admin. Also set `E2E_NS` and
+   `DEV_POD` to compare the actual workspace, pushed Git revision and image
+   running in the cluster.
+5. Check the console dashboard and MLflow. The optional
+   `bash e2e/observability-run.sh` verifies that the queries return data.
+
+Record any blocking step, resource state, elapsed time and trace links without
+copying provider keys or OpenShift tokens. Earlier diagram evidence in
+`results/` predates the Card Scout migration.

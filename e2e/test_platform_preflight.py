@@ -45,7 +45,7 @@ class PlatformPreflight(unittest.TestCase):
         executable = self.directory / 'oc'
         executable.write_text(FAKE_OC)
         executable.chmod(0o755)
-        for name in ('aws', 'rosa', 'git', 'jq', 'curl'):
+        for name in ('aws', 'rosa', 'git', 'jq', 'curl', 'htpasswd'):
             executable = self.directory / name
             executable.write_text('#!/bin/sh\nexit 0\n')
             executable.chmod(0o755)
@@ -92,7 +92,7 @@ class PlatformPreflight(unittest.TestCase):
     def test_ready_operators_are_checked_without_mutation(self):
         result = self.run_script('wait-for-platform.sh')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(sum(c[0]=='wait' for c in self.calls()), 9)
+        self.assertEqual(sum(c[0]=='wait' for c in self.calls()), 11)
         self.assertTrue(all(c[0] in ('get', 'wait') for c in self.calls()))
 
     def test_missing_operator_times_out(self):

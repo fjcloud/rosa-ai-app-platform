@@ -1,0 +1,130 @@
+= Lab 1.2 — Add CPU and GPU Workers
+:page-aliases: 200-platform/lab_1_gpu_machinepool.adoc
+
+include::ROOT:partial$pr-preview.adoc[]
+
+== Goal
+
+Add one CPU worker for Dev Spaces and build workloads, and one NVIDIA T4 worker
+reserved for d3-mini. ROSA HCP creates workers through managed machine pools
+in the existing VPC.
+
+[NOTE]
+====
+*Time:* about 15–25 minutes, mostly provisioning. +
+*Needs:* the cluster and AWS session from Act 0. The region needs available
+On-Demand quota for eight general-purpose vCPUs and eight G/VT vCPUs.
+====
+include::ROOT:partial$run-cluster.adoc[]
+
+== Choose the subnets
+
+[source,sh,role=execute]
+----
+# Read the cluster ID and worker region discovered in Act 0.
+source state/workshop.env
+# List the current worker pools and their desired sizes.
+rosa list machinepools --cluster "$CLUSTER"
+# Get the private subnets already used by the existing pools.
+mapfile -t SUBNETS < <(rosa list machinepools --cluster "$CLUSTER" -o json |
+  jq -r '[.[] | .subnet | select(type == "string" and startswith("subnet-"))] | unique[]')
+# Match those subnets to their availability zones and free IPs.
+aws ec2 describe-subnets --region "$REGION" --subnet-ids "${SUBNETS[@]:?No worker subnets found}" \
+  --query 'Subnets[].{Subnet:SubnetId,Zone:AvailabilityZone,FreeIPs:AvailableIpAddressCount}' --output table
+# Find zones that offer the T4 instance type.
+aws ec2 describe-instance-type-offerings --region "$REGION" --location-type availability-zone \
+  --filters Name=instance-type,Values=g4dn.2xlarge \
+  --query 'InstanceTypeOfferings[].Location' --output table
+----
+
+Choose an existing private worker subnet with free IPs for the CPU pool. For
+the GPU pool choose an existing worker subnet in one of the listed zones.
+They can be the same subnet. An offering indicates that AWS sells this type
+in the zone. Capacity at launch can still vary.
+
+== Request the workers
+
+If either named pool already exists with the requested type and one replica,
+skip its creation and check readiness below.
+
+[source,sh,role=execute]
+----
+# Paste the CPU subnet ID from the table.
+read -r -p 'CPU worker subnet: ' CPU_SUBNET
+# Add eight vCPUs and 32 GiB of RAM for platform workloads and builds.
+rosa create machinepool --cluster "$CLUSTER" --name workshop-cpu \
+  --replicas 1 --instance-type m6a.2xlarge --subnet "$CPU_SUBNET" \
+  --labels 'workshop.fjcloud.io/pool=cpu' --yes
+----
+
+[source,sh,role=execute]
+----
+# Paste an existing subnet ID in a zone offering g4dn.2xlarge.
+read -r -p 'GPU worker subnet: ' GPU_SUBNET
+# Add one 16 GiB T4 with 32 GiB of host memory and reserve it for inference.
+rosa create machinepool --cluster "$CLUSTER" --name workshop-t4 \
+  --replicas 1 --instance-type g4dn.2xlarge --subnet "$GPU_SUBNET" \
+  --labels 'workshop.fjcloud.io/gpu=t4' \
+  --taints 'nvidia.com/gpu=present:NoSchedule' --yes
+----
+
+The GPU taint reserves the worker for workloads that explicitly tolerate it.
+Use On-Demand for this lab to keep model serving steady during development.
+See the https://docs.redhat.com/en/documentation/red_hat_openshift_service_on_aws/4/html/cluster_administration/managing-compute-nodes-using-machine-pools[ROSA machine pool guide].
+
+== Verify both nodes
+
+[IMPORTANT]
+====
+*Allow 10–20 minutes for the workers to join.* The wait commands allow up to
+20 minutes for each node to appear, then check its Ready condition.
+====
+
+[source,sh,role=execute]
+----
+# Wait for the labelled CPU node to appear, then become Ready.
+oc wait nodes -l workshop.fjcloud.io/pool=cpu --for=create --timeout=1200s
+oc wait nodes -l workshop.fjcloud.io/pool=cpu --for=condition=Ready --timeout=300s
+# Wait for the T4 node to appear, then become Ready.
+oc wait nodes -l workshop.fjcloud.io/gpu=t4 --for=create --timeout=1200s
+oc wait nodes -l workshop.fjcloud.io/gpu=t4 --for=condition=Ready --timeout=300s
+# Inspect pool states and the instance types joined to the cluster.
+rosa list machinepools --cluster "$CLUSTER"
+oc get nodes -L node.kubernetes.io/instance-type,workshop.fjcloud.io/gpu
+----
+
+If a node does not join, check the pool state and EC2 launch events with the
+facilitator. A quota error needs sufficient regional quota. An insufficient
+capacity error needs an existing private subnet in another offering zone.
+Lab 1.3 enables the NVIDIA drivers and verifies the allocatable GPU.
+
+In the OpenShift console, go to *Compute → Nodes*. Open the GPU node and verify
+the `workshop.fjcloud.io/gpu=t4` label and the `nvidia.com/gpu` taint.
+
+== Verify operators and prepare build tasks
+
+Lab 1.1 started the operator installations in the background. Wait for them
+before applying the platform instances. Use the OpenShift 4.22 or later CLI.
+
+include::ROOT:partial$run-cluster.adoc[]
+
+[source,sh,role=execute]
+----
+# Wait up to 15 minutes for OLM to create the required controller deployments.
+oc wait --for=create -f deploy/operators/readiness.yaml --timeout=900s
+# Wait for their controllers to become Available.
+oc wait --for=condition=Available -f deploy/operators/readiness.yaml --timeout=900s
+# Wait for the default OpenShift Pipelines configuration.
+oc wait --for=create tektonconfig/config --timeout=300s
+oc wait tektonconfig/config --for=condition=Ready --timeout=600s
+# Prepare the Git clone and Buildah tasks used by the Card Scout pipeline.
+python3 scripts/install-pipeline-tasks.py
+----
+
+The helper uses the installed Red Hat tasks and sets the workspace mount used
+by the template. The build runs in a Linux user namespace.
+
+If an operator wait times out, inspect OLM conditions and Pending pods before
+applying the platform instances.
+
+Continue to xref:200-platform/lab_3_platform_services.adoc[Lab 1.3 — Enable Platform Services].

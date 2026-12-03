@@ -1,0 +1,37 @@
+name: validate workshop
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python -m pip install -r e2e/requirements.txt
+      - run: make test
+      - name: Build the reviewed guide
+        env:
+          PREVIEW_BRANCH: ${{ github.head_ref }}
+          PREVIEW_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npx --yes --package @antora/cli@3.1 --package @antora/site-generator@3.1 antora generate \
+            --attribute "workshop-branch=$PREVIEW_BRANCH" \
+            --attribute "pr-number=$PREVIEW_NUMBER" \
+            --attribute "preview-sha=$PREVIEW_SHA" \
+            default-site.yml --clean
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rosa-workshop-preview
+          path: www
+          include-hidden-files: true

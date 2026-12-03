@@ -1,0 +1,16 @@
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: amazon-ergo-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: Amazon Ergo 1.0 workshop access
+    openshift.io/description: All authenticated users can call Amazon Ergo 1.0 through MaaS
+spec:
+  modelRefs:
+    - name: amazon-ergo
+      namespace: llm-serving
+  subjects:
+    groups:
+      - name: system:authenticated
+    users: []

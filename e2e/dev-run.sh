@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-# Validate the app built in the real workshop; no simulation pod or permission grants.
+# Verify the generated, shipped application after completing Act 2.
 set -euo pipefail
-exec python3 "$(dirname "${BASH_SOURCE[0]}")/check-developer.py"
+exec python3 "$(dirname "${BASH_SOURCE[0]}")/check.py" developer

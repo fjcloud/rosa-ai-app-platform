@@ -1,283 +1,195 @@
-= Lab 1.3 — Publish Qwen3.8 as a Service
+= Lab 1.5 — Publish Amazon Ergo through MaaS
 
-Operators are still installing. Understand *why* Models-as-a-Service, wait until the operators are Ready, then apply the serving stack. Developers get one HTTPS front door and one `sk-oai-` key — not a raw predictor Service, and not `api.openai.com`.
+include::ROOT:partial$pr-preview.adoc[]
+
+== Goal
+
+Publish Amazon Ergo through Models-as-a-Service (MaaS). Developers receive a stable endpoint and a limited client key; the platform retains the AWS provider key and controls token allowances.
 
 [NOTE]
 ====
-*Estimated time:* 15 minutes active + model load in the background +
 *Persona:* Platform Engineer +
-*Background work:* After you apply inference, continue to Lab 1.4. Confirm the model is Ready in Lab 2.1 before starting OpenCode.
+*Time:* ~15 minutes +
+*Needs:* The platform from Lab 1.3 and the Bedrock provider from Lab 1.4.
 ====
 
-== Why Models-as-a-Service
+[IMPORTANT]
+====
+https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/govern_llm_access_with_models-as-a-service/deploy-and-manage-models-as-a-service[External models for MaaS] is a *Technology Preview* in OpenShift AI 3.5. This workshop tests that feature; it does not imply a production support guarantee. Amazon Bedrock processes the language-model requests and bills them separately from the ROSA workers.
+====
 
-OpenShift AI 3.5 serves the model as an `LLMInferenceService`. Models-as-a-Service sits in front: Gateway, API keys, token quota. In this lab, you apply the serving manifests with `oc`; the developer’s application is delivered through GitOps in Act 2. The dashboard is the UI for catalog, subscriptions, and extra keys.
+== The two credentials
 
-image::model-serving-architecture.svg["Qwen3.8 as Models-as-a-Service",align="center",link=self]
+image::maas-access.svg["Client MaaS keys and the AWS provider credential across trust boundaries",align="center",link=self]
 
-OpenCode uses the OpenAI-compatible chat-completions API. The gateway authenticates one Bearer API key. This workshop uses the OpenShift 4.22 Gateway API implementation; do not install a separate Service Mesh stack for these instructions.
+The short-term Bedrock key stays in Secret `bedrock-provider-key` in `llm-serving`. Workspaces receive a MaaS key and the cluster gateway URL. MaaS authenticates the caller and adds the Bedrock key to the upstream request.
 
-[cols="1,2", options="header"]
-|===
-| Compared with a plain Deployment | What MaaS adds
+For this single-participant cluster, the workshop grants `system:authenticated` access and injects one workshop key. A shared production platform would scope groups and subscriptions and issue individual keys.
 
-| You wire GPU tolerations and a Route yourself
-| Same placement, plus KServe TLS, shm, probes, HTTPRoute on `maas-default-gateway`
+== 1. Publish the model, access policy and subscription
 
-| No auth
-| `sk-oai-` keys, groups, 429 when over budget
+include::ROOT:partial$run-cluster.adoc[]
 
-| Generic CPU/memory metrics
-| vLLM tokens/s + consumption per key
-|===
-
-=== Qwen3.8 on this GPU
-
-[cols="1,2", options="header"]
-|===
-| Property | Value
-
-| Checkpoint
-| `RedHatAI/Qwen3.8-27B-INT4` (~19.5 GB, fits one L40S)
-
-| Engine
-| Red Hat vLLM CUDA 3.5.0 — `registry.redhat.io/rhaii/vllm-cuda-rhel9:3.5.0`
-
-| Context
-| Native *262,144* (`--max-model-len=262144`, 256K)
-
-| API id / display name
-| `qwen3` / *Qwen3.8*
-
-| Tools / reasoning
-| `--tool-call-parser=qwen3_coder`, `--reasoning-parser=qwen3`
-|===
-
-OpenCode needs `--enable-auto-tool-choice`. `limit.output: 32768` matches OpenCode's default and stays well below the 262,144 window.
-
-Same JSON as cloud OpenAI, different host:
-
-[source,sh]
+[source,sh,role=execute]
 ----
-curl https://maas.<apps-domain>/llm-serving/qwen3/v1/chat/completions \
+# Publish the external model, access policy and token-allowance subscription.
+oc apply -k deploy/coding
+# Wait for the external model registration to report Ready.
+oc wait externalmodel.inference.opendatahub.io/amazon-ergo -n llm-serving \
+  --for=jsonpath='{.status.phase}'=Ready --timeout=300s
+# Wait until MaaS can publish the external model.
+oc wait maasmodelref/amazon-ergo -n llm-serving \
+  --for=jsonpath='{.status.phase}'=Ready --timeout=300s
+# Wait until the provider registration and workshop subscription can actually be used.
+oc wait externalprovider.inference.opendatahub.io/bedrock -n llm-serving \
+  --for=jsonpath='{.status.phase}'=Ready --timeout=300s
+# Wait until the requested token-allowance subscription is usable.
+oc wait maassubscription/amazon-ergo-workshop -n models-as-a-service \
+  --for=condition=Ready --timeout=300s
+# Inspect both the access policy and the token-allowance subscription.
+oc get maasauthpolicy,maassubscription -n models-as-a-service
+----
+
+Inspect `deploy/coding/external-model.yaml`: the client model is `amazon-ergo`, the upstream Bedrock model ID is `us.amazon.ergo-1.0`, and the request path is `/openai/v1/chat/completions`. `apiFormat: openai-chat` keeps the OpenAI Chat Completions contract used by OpenCode.
+
+`MaaSModelRef` publishes the external model. `MaaSAuthPolicy` grants access; `MaaSSubscription` sets a shared *10 million tokens per 24 hours* workshop allowance. This allowance is separate from Bedrock service quotas and AWS charges.
+
+== Understand readiness before creating a client key
+
+[IMPORTANT]
+====
+*Allow 2–5 minutes for a fresh registration and its access policy to reconcile.*
+Each wait above permits 5 minutes. A short-lived `Degraded` label while supporting
+components start is not the final result. Continue only when the model/provider
+checks are Ready and the workshop subscription is Ready. If a wait times
+out or `Degraded` persists, inspect the conditions below; do not mint more keys,
+grant administrator access, or silently switch model providers.
+====
+
+If everything is Ready, continue to Step 2. For persistent `Degraded` or a timeout,
+use the status message to identify the failing layer:
+
+include::ROOT:partial$run-cluster.adoc[]
+
+[source,sh,role=execute]
+----
+# Inspect provider connectivity/credential reconciliation without reading its Secret.
+oc get externalprovider.inference.opendatahub.io bedrock -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
+# Inspect the external deployment and the model published through MaaS.
+oc get externalmodel.inference.opendatahub.io amazon-ergo -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
+# Inspect maasmodelref status.
+oc get maasmodelref amazon-ergo -n llm-serving -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
+# Inspect the tenant's component readiness and its reported failure reasons.
+oc get maastenantconfig default-tenant -n models-as-a-service -o json | jq '{phase:.status.phase,conditions:.status.conditions}'
+# Confirm that the user-workload monitoring pods exist and are running.
+oc get pods -n openshift-user-workload-monitoring
+----
+
+Missing user-workload monitoring is one documented cause of MaaS `Degraded`.
+Lab 1.3 already applies `deploy/instances/uwm-cluster-monitoring-config.yaml` to
+enable it. Check that configuration and monitoring pod events before reapplying
+anything. For provider errors, rerun the Bedrock chat check from Lab 1.4. For gateway or policy errors, inspect their status conditions.
+The https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/govern_llm_access_with_models-as-a-service/deploy-and-manage-models-as-a-service[official MaaS readiness and troubleshooting guide]
+explains these separate checks. A successful curl proves an inference path, not
+that every monitoring or UI component is healthy.
+
+== 2. Give Dev Spaces a MaaS key
+
+If your session has expired, run `oc login -u workshop-admin` before creating the key.
+
+include::ROOT:partial$run-cluster.adoc[]
+
+[source,sh,role=execute]
+----
+# Mint a separate, time-limited MaaS client key and inject it into future workspaces.
+bash deploy/coding/mint-workshop-key.sh
+----
+
+This creates a key for subscription `amazon-ergo-workshop`, valid for 24 hours, and stores it in the labelled Dev Spaces Secret `ai-provider-openai-api-key`. The key is not printed. Start workspaces after this step; restart existing workspaces to refresh their injected environment.
+
+== 3. Test the governed endpoint
+
+Load only the Dev Spaces credential into the shell, then call the gateway:
+
+include::ROOT:partial$run-cluster.adoc[]
+
+[source,sh,role=execute]
+----
+# Read the governed URL from the prepared Dev Spaces Secret.
+OPENAI_BASE_URL=$(oc get secret ai-provider-openai-api-key -n openshift-operators \
+  -o jsonpath='{.data.OPENAI_BASE_URL}' | base64 -d)
+# Read the client MaaS key from its prepared Secret, not the Bedrock provider key.
+OPENAI_API_KEY=$(oc get secret ai-provider-openai-api-key -n openshift-operators \
+  -o jsonpath='{.data.OPENAI_API_KEY}' | base64 -d)
+
+# Call the governed language-model endpoint with the client Bearer key and inspect its JSON
+# response.
+curl --fail-with-body -sS --max-time 180 "${OPENAI_BASE_URL}/chat/completions" \
   -H "Authorization: Bearer $OPENAI_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model": "qwen3", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model":"amazon-ergo","messages":[{"role":"user","content":"Reply with one short sentence."}],"max_completion_tokens":8192,"reasoning_effort":"medium"}' | jq .
+# Remove the temporary credential-bearing variable from this shell.
+unset OPENAI_API_KEY
 ----
 
-== ✅ Checkpoint: Operators Ready
+The URL is `https://maas.<apps-domain>/v1`. Clients authenticate to this URL with the Bearer MaaS key.
 
-Lab 1.2 is still running in the background. Wait here before you apply instances. Wait for the operators, then install the workshop Tekton tasks after their CRDs exist. The helper first checks the completed cluster version, then waits for each Deployment to exist and become Available. It stops on the first failure; a missing Deployment cannot leave the terminal waiting indefinitely.
+== Open OpenShift AI and verify the published model
+
+First recover the URLs from the *cluster terminal*, still as `workshop-admin`:
+
+include::ROOT:partial$run-cluster.adoc[]
 
 [source,sh,role=execute]
 ----
-bash scripts/wait-for-platform.sh && oc apply -k deploy/tasks
+# Print the OpenShift console URL for this cluster.
+oc whoami --show-console
+# Read the cluster application domain and print its OpenShift AI 3.5 URL.
+APPS_DOMAIN=$(oc get ingress.config.openshift.io cluster -o jsonpath='{.spec.domain}')
+# Print the prepared browser launch URL; no credential is included.
+printf 'OpenShift AI: https://rh-ai.%s\n' "$APPS_DOMAIN"
 ----
 
-.Expected Output
-[source,text,options=nowrap]
-----
-deployment.apps/devspaces-operator condition met
-deployment.apps/nfd-controller-manager condition met
-deployment.apps/gpu-operator condition met
-deployment.apps/rhods-operator condition met
-deployment.apps/kuadrant-operator-controller-manager condition met
-deployment.apps/openshift-lws-operator condition met
-deployment.apps/cert-manager condition met
-deployment.apps/tekton-pipelines-controller condition met
-deployment.apps/openshift-gitops-server condition met
-----
+Open the printed OpenShift AI URL, or open the console’s nine-dot application
+launcher and choose *Red Hat OpenShift AI*. Choose identity provider *workshop*,
+username *workshop-admin*, and the administrator password chosen in Act 0.
+This is not the catalog password or a model API key. Close the welcome tour.
 
-[WARNING]
-====
-If the helper reports OpenShift 4.19, stop here: updating to another 4.19 patch does not meet this guide’s 4.22 prerequisite. The facilitator must prepare a compatible cluster; do not work around the check by disabling operators or installing another service mesh. OpenShift AI itself supports some 4.19 releases, but this workshop’s complete MaaS/Gateway path was validated on 4.22.
+. Go to *AI hub → Models → External models*.
+. Set the *Project* selector to *llm-serving*. Leaving another project selected
+  can hide the model even though the CLI deployment succeeded.
+. Find *Amazon Ergo 1.0 (Bedrock)* (`amazon-ergo`), provider
+  *bedrock*, with status *Ready*. Expand its row to inspect the provider details.
+. Go to *Settings → MaaS governance → Subscriptions*. Find
+  *Amazon Ergo 1.0 workshop subscription* (`amazon-ergo-workshop`), with
+  status *Ready*.
+. In that row, click *1* in the *Models* column. This expands the model's
+  *Token limits*: verify *10,000,000 / 24 hours*. This is the configured
+  allowance; remaining usage is explored in Lab 3.1.
+. In *Gen AI studio → AI asset endpoints*, find the published model endpoint.
+  Act 2 will use it from OpenCode; the Playground is exercised in Lab 3.2.
 
-If an operator wait times out, check `oc get subscriptions -n <namespace> -o yaml` and `oc get pods -n <namespace>`. Common causes include an OLM dependency resolution failure, image pull throttling or worker CPU pressure. Provide enough CPU workers for the complete platform; do not scale down or disable managed operators to fit it.
-====
+.Example of the expanded token limits from the ARO edition
+image::workshop-maas-token-limits.png[MaaS subscription with the Models column expanded to show token limits,align="center",link=self]
 
-== Step 1: Create Platform Instances
+For reference, the same configuration can be inspected without changing it:
 
-This instantiates the serving control plane, Dev Spaces, GPU policies, and the MaaS gateway. One apply, then one configure script (Authorino TLS, bind the Gateway to *this* cluster's apps domain and wildcard cert, recycle Kuadrant after Gateway API CRDs exist, dashboard MaaS UI flags).
+include::ROOT:partial$run-cluster.adoc[]
 
 [source,sh,role=execute]
 ----
-oc apply -k deploy/instances
-bash deploy/instances/configure-platform.sh
+# Display only the model names and their token limits from the subscription spec.
+oc get maassubscription amazon-ergo-workshop -n models-as-a-service -o json | jq '.spec.modelRefs[] | {name,namespace,tokenRateLimits}'
 ----
 
-.Sample Output
-[source,text,options=nowrap]
-----
-datasciencecluster.datasciencecluster.opendatahub.io/default-dsc created
-checluster.org.eclipse.che/devspaces created
-gateway.gateway.networking.k8s.io/maas-default-gateway created
-kuadrant.kuadrant.io/kuadrant created
-Authorino TLS configured.
-MaaS Gateway bound to this cluster.
-Kuadrant operator recycled after Gateway API CRDs.
-Dashboard MaaS UI flags applied.
-Platform instances configured (Authorino TLS + MaaS Gateway + Kuadrant + dashboard).
-----
+== Checkpoint
 
-[NOTE]
-====
-Kuadrant registers Istio reconcilers only if the `EnvoyFilter` CRD exists when the operator *process* starts. OpenShift 4.22 Gateway API (`openshift-default`) creates that CRD when you apply the Gateway — the RHCL operator from Lab 1.2 is already running. `configure-platform.sh` waits for the CRD, then *deletes* the Kuadrant operator pod so it starts again. Do not `oc rollout restart` that Deployment (OLM reverts it). Do not install Service Mesh 3.
-====
+You can explain the difference between the provider key and a MaaS client key,
+locate Amazon Ergo under *llm-serving*, and identify the subscription’s token allowance.
+The provider/model checks are Ready and the governed curl has returned an answer.
+If any of those checks is missing, stay in the platform persona and investigate.
 
-=== What was created
+d3-mini is configured next as a separate internal image-decision service. It is
+not another copy of the coding model.
 
-[cols="1,2", options="header"]
-|===
-| Object | Purpose
-
-| `DataScienceCluster`
-| Turns on KServe, MaaS, the dashboard, and OGX (Gen AI studio).
-
-| `Gateway` (`maas-default-gateway`)
-| One HTTPS front door: `https://maas.<apps-domain>/`
-
-| `Kuadrant` + workshop Postgres
-| API-key auth (Authorino) and token quota (Limitador). Postgres is POC-only.
-
-| `CheCluster` + OpenCode ConfigMaps
-| Dev Spaces workspaces pointed at MaaS. The key is minted in Step 3.
-
-| `NodeFeatureDiscovery` / `ClusterPolicy`
-| GPU labels, drivers, device plugin.
-|===
-
-=== Wait for MaaS
-
-`chePhase` stays empty until the Dev Spaces gateway is scheduled. Allow several minutes for the platform to start. Wait until each object exists, then wait for Ready (15 minutes).
-
-[source,sh,role=execute]
-----
-until oc get checluster/devspaces -n openshift-operators >/dev/null 2>&1; do sleep 5; done
-oc wait checluster/devspaces \
-  -n openshift-operators \
-  --for=jsonpath='{.status.chePhase}'=Active \
-  --timeout=900s
-
-until oc get datasciencecluster/default-dsc >/dev/null 2>&1; do sleep 5; done
-oc wait datasciencecluster/default-dsc \
-  --for=jsonpath='{.status.conditions[?(@.type=="ModelsAsAServiceReady")].status}'=True \
-  --timeout=900s
-
-oc wait datasciencecluster/default-dsc \
-  --for=jsonpath='{.status.conditions[?(@.type=="DashboardReady")].status}'=True \
-  --timeout=900s
-
-until oc get maastenantconfig/default-tenant -n models-as-a-service >/dev/null 2>&1; do sleep 5; done
-oc wait maastenantconfig/default-tenant \
-  -n models-as-a-service \
-  --for=jsonpath='{.status.conditions[?(@.type=="Ready")].status}'=True \
-  --timeout=900s
-----
-
-.Expected Output
-[source,text,options=nowrap]
-----
-checluster.org.eclipse.che/devspaces condition met
-datasciencecluster.datasciencecluster.opendatahub.io/default-dsc condition met
-datasciencecluster.datasciencecluster.opendatahub.io/default-dsc condition met
-maastenantconfig.maas.opendatahub.io/default-tenant condition met
-----
-
-Open *Red Hat OpenShift AI* from the OpenShift Application launcher and log in with your cluster user. Under *Gen AI studio*, *AI asset endpoints* lists models and *API keys* manages keys and subscriptions. Dev Spaces needs the key in Secret `ai-provider-openai-api-key`; Step 3 creates it.
-
-== Step 2: Publish Qwen3.8 to MaaS
-
-This creates:
-
-* The `llm-serving` namespace and 50 Gi model-cache PVC
-* `LLMInferenceService/qwen3` — Red Hat vLLM CUDA 3.5.0 on the GPU node, attached to `maas-default-gateway`
-* `MaaSModelRef` (catalog), `MaaSAuthPolicy` (who can call it), `MaaSSubscription` (token quota)
-
-Wait until the GPU node is Ready, then apply:
-
-[source,sh,role=execute]
-----
-bash scripts/wait-for-gpu.sh && oc apply -k deploy/inference
-----
-
-The readiness check waits up to 20 minutes, including time for the node to appear. If it fails, check the `gpu` machine pool with your facilitator before deploying the model.
-
-.Sample Output
-[source,text,options=nowrap]
-----
-namespace/llm-serving created
-persistentvolumeclaim/qwen-model-cache created
-llminferenceservice.serving.kserve.io/qwen3 created
-maasmodelref.maas.opendatahub.io/qwen3 created
-maasauthpolicy.maas.opendatahub.io/qwen3-access created
-maassubscription.maas.opendatahub.io/qwen3-workshop created
-----
-
-=== The LLMInferenceService (after the apply)
-
-[source,yaml]
-----
-spec:
-  replicas: 1
-  model:
-    uri: hf://RedHatAI/Qwen3.8-27B-INT4
-    name: qwen3                          # <1>
-  storageInitializer:
-    enabled: false                       # <2>
-  router:
-    gateway:
-      refs:
-        - name: maas-default-gateway     # <3>
-          namespace: openshift-ingress
-  template:
-    containers:
-      - name: main
-        image: registry.redhat.io/rhaii/vllm-cuda-rhel9:3.5.0
-        args:
-          - --served-model-name=qwen3
-          - --max-model-len=262144
-          - --ssl-certfile=/var/run/kserve/tls/tls.crt   # <4>
-----
-
-<1> API model id stays `qwen3`; the display name is Qwen3.8
-<2> vLLM downloads and reuses weights on PVC `qwen-model-cache` (`HF_HOME=/opt/models`). Disabling the separate storage initializer avoids a second download path; a new PVC is initially empty.
-<3> Required for MaaS: the HTTPRoute attaches to `maas-default-gateway`
-<4> OpenShift AI 3.5 enables backend TLS by default; vLLM must present the KServe service-CA cert
-
-The image is *Red Hat AI Inference* CUDA (`rhaii/vllm-cuda-rhel9:3.5.0`) — not community `vllm/vllm-openai`.
-
-=== Let the model load in the background
-
-A cold cluster downloads ~18 GiB from Hugging Face into PVC `qwen-model-cache` (`HF_HOME=/opt/models`). If that cache is empty, first Ready can take 10–20 minutes. If weights are already on the PVC, vLLM mainly loads them into GPU memory (~5–8 minutes). Wait in the background for 20 minutes so a cold pull can finish:
-
-[source,sh,role=execute]
-----
-until oc get llminferenceservice/qwen3 -n llm-serving >/dev/null 2>&1; do sleep 5; done
-oc wait llminferenceservice/qwen3 -n llm-serving \
-  --for=jsonpath='{.status.conditions[?(@.type=="Ready")].status}'=True \
-  --timeout=1200s &
-echo "Model wait started in background (PID $!)"
-----
-
-== Step 3: Mint the workshop API key
-
-Inference uses *one* `sk-oai-` Bearer token (not an access key + secret). The script mints a key bound to `qwen3-workshop` (5 000 000 tokens / 24h) and stores it as `OPENAI_API_KEY` for every Dev Spaces workspace.
-
-[source,sh,role=execute]
-----
-bash deploy/inference/mint-workshop-key.sh
-
-echo "OpenShift AI: https://$(oc get route rhods-dashboard -n redhat-ods-applications -o jsonpath='{.spec.host}')"
-----
-
-You have now:
-
-* Dashboard — the OpenShift AI URL printed above (also available in the console application launcher)
-* Gateway — `https://maas.<apps-domain>/`
-* `LLMInferenceService/qwen3` loading on the GPU
-* Catalog, access, quota (`MaaSModelRef` / `MaaSAuthPolicy` / `MaaSSubscription`)
-* One `sk-oai-` key in Secret `ai-provider-openai-api-key`
-
-Lab 2.1 smoke-tests the same URL OpenCode will call. Extra keys for curl can also be created in the dashboard; they do not replace this Secret.
-
-➡️ Move to *Lab 1.4: Hand the Keys*. Developers call MaaS; they never talk to the predictor Service.
+Continue to xref:200-platform/lab_4_decision_model.adoc[Lab 1.6 — Serve d3-mini].

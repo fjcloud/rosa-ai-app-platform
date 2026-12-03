@@ -1,0 +1,15 @@
+apiVersion: inference.opendatahub.io/v1alpha1
+kind: ExternalModel
+metadata:
+  name: amazon-ergo
+  namespace: llm-serving
+  annotations:
+    openshift.io/display-name: Amazon Ergo 1.0 (Bedrock)
+spec:
+  externalProviderRefs:
+    - ref:
+        name: bedrock
+      targetModel: us.amazon.ergo-1.0
+      apiFormat: openai-chat
+      path: /openai/v1/chat/completions
+      weight: 100

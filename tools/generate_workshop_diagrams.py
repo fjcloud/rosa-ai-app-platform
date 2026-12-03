@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Generate the workshop's accessible, standalone SVG diagrams (standard library only).
 
-Run from either the ARO or ROSA checkout. Platform selection comes from Antora
-metadata, so output is reproducible in arbitrary checkout/worktree directories.
+Run from the ROSA workshop checkout to reproduce the diagrams.
 Official icons and Red Hat fonts are vendored with attribution and embedded in
 each SVG. No network, installed fonts, image libraries or browser are needed.
 """
@@ -18,7 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'content/modules/ROOT/assets/images'
-PLATFORM = 'rosa' if 'ROSA' in (ROOT / 'content/antora.yml').read_text() else 'aro'
 ASSETS = ROOT / 'tools/diagram-assets'
 RED, INK, MUTED, BORDER, PALE, BLUE = '#ee0000', '#151515', '#4d4d4d', '#707070', '#f2f2f2', '#0066cc'
 W = 1120
@@ -40,7 +38,7 @@ def node_icon(title):
         (('argo cd', 'openshift gitops'), 'gitops'), (('registry',), 'registry'),
         (('opencode', 'curl'), 'code'), (('credential', 'provider key'), 'key'),
         (('maas', 'gateway', 'internal service'), 'gateway'),
-        (('foundry', 'deepseek'), 'cloud'),
+        (('bedrock', 'amazon ergo'), 'cloud'),
         (('d3', 'qwen', 'llminferenceservice'), 'model'),
         (('agent',), 'inference'), (('mcp', 'check price'), 'search'),
         (('metrics', 'monitoring', 'dashboards', 'capacity', 'quota', 'governance'), 'metrics'),
@@ -146,63 +144,39 @@ class Diagram:
 
 
 def architecture():
-    if PLATFORM == 'aro':
-        d = Diagram('Card Scout on ARO', 'Code with a managed LLM. Classify images locally. Verify prices through an agent.', 920)
-        rows = [
-            (145, '1  Build the Go application', [('OpenShift Dev Spaces', ['OpenCode + app contract', 'AGENTS.md']), ('OpenShift AI MaaS', ['Coding key + token quota']), ('DeepSeek on Foundry', ['Managed model in Azure'])]),
-            (375, '2  Analyze the collection', [('Browser + Go proxy', ['One prepared platform API']), ('Card Scout platform', ['Fixed images, state + rules']), ('d3-mini on one T4', ['Card kind + rarity symbol'])]),
-            (605, '3  Verify a selected card', [('Card Scout platform', ['Separate runtime MaaS key']), ('OpenShift AI agent', ['DeepSeek through MaaS']), ('Read-only MCP tool', ['TCGdex identity + prices'])]),
-        ]
-        for n, (y, label, boxes) in enumerate(rows):
-            d.group(20, y, 1080, 210, label)
-            for j, (title, lines) in enumerate(boxes):
-                d.node(f'{n}-{j}', 60 + j * 370, y + 49, title, lines, h=145, accent=j == 1)
-            d.edge((f'{n}-0', 'r'), (f'{n}-1', 'l'))
-            d.edge((f'{n}-1', 'r'), (f'{n}-2', 'l'))
-        d.footer('The Go app has no model key. MLflow records model decisions and actual tool evidence.')
-    else:
-        d = Diagram('AI-powered development on ROSA', 'One in-cluster coding model. A governed API. A repeatable delivery path.', 850)
-        d.group(20, 145, 1080, 205, 'Model access inside the ROSA cluster')
-        for key, x, title, body in [('dev', 60, 'OpenShift Dev Spaces', ['OpenCode + AGENTS.md']), ('maas', 430, 'OpenShift AI MaaS', ['API key + token quota']), ('model', 800, 'Qwen3.8-27B INT4', ['Red Hat vLLM on one L40S'])]:
-            d.node(key, x, 200, title, body, h=128, accent=key == 'maas')
-        d.edge(('dev', 'r'), ('maas', 'l')); d.edge(('maas', 'r'), ('model', 'l'))
-        d.group(20, 390, 1080, 230, 'Commit, build and deliver')
-        for key, x, title, body in [('git', 60, 'Personal Git repository', ['External workshop service']), ('build', 430, 'OpenShift Pipelines', ['Tekton + image registry']), ('app', 800, 'Fortune Cookie app', ['Go application on ROSA'])]:
-            d.node(key, x, 445, title, body, h=145, accent=key == 'app')
-        d.edge(('git', 'r'), ('build', 'l'), label='clone'); d.edge(('build', 'r'), ('app', 'l'), label='image')
-        d.edge(('git', 'b'), ('app', 'b'), via=[(190, 690), (930, 690)], label='Argo CD reconciles committed manifests', at=(560, 724), support=True)
-        d.footer('The LLM writes the app. Fortune Cookie serves local strings; it makes no runtime model calls.')
+    d = Diagram('Card Scout on ROSA', 'Code with a managed LLM. Classify images locally. Verify prices through an agent.', 920)
+    rows = [
+        (145, '1  Build the Go application', [('OpenShift Dev Spaces', ['OpenCode + app contract', 'AGENTS.md']), ('OpenShift AI MaaS', ['Coding key + token quota']), ('Amazon Ergo on Bedrock', ['Managed model in AWS'])]),
+        (375, '2  Analyze the collection', [('Browser + Go proxy', ['One prepared platform API']), ('Card Scout platform', ['Fixed images, state + rules']), ('d3-mini on one T4', ['Card kind + rarity symbol'])]),
+        (605, '3  Verify a selected card', [('Card Scout platform', ['Separate runtime MaaS key']), ('OpenShift AI agent', ['Amazon Ergo through MaaS']), ('Read-only MCP tool', ['TCGdex identity + prices'])]),
+    ]
+    for n, (y, label, boxes) in enumerate(rows):
+        d.group(20, y, 1080, 210, label)
+        for j, (title, lines) in enumerate(boxes):
+            d.node(f'{n}-{j}', 60 + j * 370, y + 49, title, lines, h=145, accent=j == 1)
+        d.edge((f'{n}-0', 'r'), (f'{n}-1', 'l'))
+        d.edge((f'{n}-1', 'r'), (f'{n}-2', 'l'))
+    d.footer('The Go app has no model key. MLflow records model decisions and actual tool evidence.')
     d.save('architecture-overview.svg')
 
 
 def serving():
-    if PLATFORM == 'aro':
-        d = Diagram('Local image inference on one T4', 'OpenShift AI / KServe manages the model. Allowed callers use a private service.', 650)
-        d.group(20, 150, 1080, 390, 'ARO cluster')
-        d.group(410, 205, 670, 270, 'decision-serving')
-        d.node('clients', 60, 280, 'Allowed callers', ['Card Scout platform', 'Dev Spaces'], w=260, h=145)
-        d.node('service', 440, 280, 'Internal service', ['NetworkPolicy', 'No API key needed', 'No public Route'], w=280, h=145, accent=True)
-        d.node('model', 800, 280, 'd3-mini', ['Native runtime on one T4', 'Weights cached on PVC'], h=145)
-        d.edge(('clients', 'r'), ('service', 'l'), label='images'); d.edge(('service', 'r'), ('model', 'l'))
-        d.text(60, 514, 'Wait for InferenceService / Ready. GPU-node readiness alone is not model readiness.', size=18, fill=MUTED)
-        d.footer('D3 classifies images inside ARO. NetworkPolicy limits access to its internal service.')
-    else:
-        d = Diagram('Qwen3.8 as Models-as-a-Service', 'A governed OpenAI-compatible endpoint for the in-cluster coding model.', 720)
-        d.group(20, 150, 1080, 460, 'ROSA cluster')
-        d.node('client', 60, 230, 'OpenCode / curl', ['HTTPS + MaaS API key'], h=145)
-        d.node('maas', 430, 230, 'MaaS gateway', ['Authentication', 'Token allowance'], h=145, accent=True)
-        d.node('model', 800, 230, 'Qwen3.8 model', ['LLMInferenceService', 'API id: qwen3', 'Red Hat vLLM on L40S'], h=145)
-        d.edge(('client', 'r'), ('maas', 'l')); d.edge(('maas', 'r'), ('model', 'l'))
-        d.node('dashboard', 430, 460, 'OpenShift AI dashboard', ['Catalog, subscriptions + keys'], h=145)
-        d.edge(('dashboard', 't'), ('maas', 'b'), label='manage', at=(670, 420), support=True)
-        d.footer('MaaS governs access; model inference runs on the ROSA cluster, not at a cloud LLM provider.')
+    d = Diagram('Local image inference on one T4', 'OpenShift AI / KServe manages the model. Allowed callers use a private service.', 650)
+    d.group(20, 150, 1080, 390, 'ROSA cluster')
+    d.group(410, 205, 670, 270, 'decision-serving')
+    d.node('clients', 60, 280, 'Allowed callers', ['Card Scout platform', 'Dev Spaces'], w=260, h=145)
+    d.node('service', 440, 280, 'Internal service', ['NetworkPolicy', 'No API key needed', 'No public Route'], w=280, h=145, accent=True)
+    d.node('model', 800, 280, 'd3-mini', ['Native runtime on one T4', 'Weights cached on PVC'], h=145)
+    d.edge(('clients', 'r'), ('service', 'l'), label='images'); d.edge(('service', 'r'), ('model', 'l'))
+    d.text(60, 514, 'Wait for InferenceService / Ready. GPU-node readiness alone is not model readiness.', size=18, fill=MUTED)
+    d.footer('D3 classifies images inside ROSA. NetworkPolicy limits access to its internal service.')
     d.save('model-serving-architecture.svg')
 
 
 def cicd():
-    app = 'Card Scout' if PLATFORM == 'aro' else 'Fortune Cookie'
+    app = 'Card Scout'
     d = Diagram('From prompt to a running application', 'Git supplies the source and desired state. The registry supplies the built image.', 870)
-    coding = 'Generate from the contract' if PLATFORM == 'aro' else 'Generate with AGENTS.md'
+    coding = 'Generate from the contract'
     for key, x, title, body in [('code', 60, 'OpenCode', [coding]), ('git', 430, 'Personal Git repository', ['Commit source + manifests']), ('tekton', 800, 'OpenShift Pipelines', ['Tekton: clone and build'])]:
         d.node(key, x, 165, title, body, h=145, accent=key == 'git')
     d.edge(('code', 'r'), ('git', 'l'), label='push'); d.edge(('git', 'r'), ('tekton', 'l'), label='clone')
@@ -221,34 +195,29 @@ def cicd():
 
 
 def observability():
-    aro = PLATFORM == 'aro'
     d = Diagram('Observe usage and explain behavior', 'Keep operational signals, model evidence and cloud billing distinct.', 790)
     d.group(20, 145, 1080, 220, 'Metrics — load, capacity and consumption')
-    sources = ['D3 + DCGM + MaaS'] if aro else ['DCGM + vLLM + MaaS']
+    sources = ['D3 + DCGM + MaaS']
     for key, x, title, body in [('metrics', 60, 'Platform metrics', sources), ('prom', 430, 'OpenShift monitoring', ['Prometheus + ServiceMonitors']), ('console', 800, 'Console dashboards', ['GPU, requests and tokens'])]:
         d.node(key, x, 205, title, body, h=145, accent=key == 'prom')
     d.edge(('metrics', 'r'), ('prom', 'l')); d.edge(('prom', 'r'), ('console', 'l'))
-    if aro:
-        d.group(20, 410, 1080, 220, 'Traces — inspect model and tool evidence')
-        for key, x, title, body in [('spans', 60, 'Card Scout platform', ['Model + MCP tool spans']), ('mlflow', 430, 'MLflow', ['Parent / child traces']), ('graph', 800, 'Trace graph', ['Raw symbol + mapped rarity', 'Tool inputs + outputs'])]:
-            d.node(key, x, 470, title, body, h=145, accent=key == 'mlflow')
-        d.edge(('spans', 'r'), ('mlflow', 'l'), support=True); d.edge(('mlflow', 'r'), ('graph', 'l'), support=True)
-    else:
-        d.node('capacity', 60, 440, 'Provisioned capacity', ['GPU workers + storage', 'Still billed while idle'], w=480, h=170)
-        d.node('quota', 580, 440, 'Token governance', ['MaaS limits consumption', 'It is not an AWS spending cap'], w=480, h=170)
-    d.footer('Metrics show usage. Traces explain decisions. Use provider billing for actual infrastructure spend.' if aro else 'Compare demand, GPU capacity and quota. Use AWS billing for actual infrastructure spend.')
+    d.group(20, 410, 1080, 220, 'Traces — inspect model and tool evidence')
+    for key, x, title, body in [('spans', 60, 'Card Scout platform', ['Model + MCP tool spans']), ('mlflow', 430, 'MLflow', ['Parent / child traces']), ('graph', 800, 'Trace graph', ['Raw symbol + mapped rarity', 'Tool inputs + outputs'])]:
+        d.node(key, x, 470, title, body, h=145, accent=key == 'mlflow')
+    d.edge(('spans', 'r'), ('mlflow', 'l'), support=True); d.edge(('mlflow', 'r'), ('graph', 'l'), support=True)
+    d.footer('Metrics show usage. Traces explain decisions. Use provider billing for actual infrastructure spend.')
     d.save('the-bill-observability.svg')
 
 
 def maas_access():
-    d = Diagram('Two credentials, two trust boundaries', 'Clients use MaaS credentials. Only the platform holds the Azure provider credential.', 730)
-    d.group(20, 155, 710, 440, 'ARO cluster')
-    d.group(780, 155, 320, 440, 'Azure Foundry', external=True)
+    d = Diagram('Two credentials, two trust boundaries', 'Clients use MaaS credentials. Only the platform holds the Bedrock provider credential.', 730)
+    d.group(20, 155, 710, 440, 'ROSA cluster')
+    d.group(780, 155, 320, 440, 'Amazon Bedrock', external=True)
     d.node('client', 55, 230, 'Model client', ['OpenCode / native agent', 'Uses a MaaS key'], w=255, h=150)
     d.node('maas', 425, 230, 'OpenShift AI MaaS', ['Authenticate + enforce quota'], w=275, h=150, accent=True)
-    d.node('provider', 800, 230, 'DeepSeek', ['Managed Azure endpoint'], w=280, h=150)
+    d.node('provider', 800, 230, 'Amazon Ergo', ['Managed AWS endpoint'], w=280, h=150)
     d.edge(('client', 'r'), ('maas', 'l'), label='MaaS key', at=(367, 279))
-    d.edge(('maas', 'r'), ('provider', 'l'), label='Azure key', at=(750, 279))
+    d.edge(('maas', 'r'), ('provider', 'l'), label='Bedrock key', at=(750, 279))
     d.node('secret', 425, 455, 'Provider key', ['Cluster Secret', 'Never sent to workspaces'], w=275, h=135)
     d.edge(('secret', 't'), ('maas', 'b'), label='read', at=(625, 421))
     d.footer('Coding and runtime callers have separate MaaS subscriptions and API keys.')
@@ -258,7 +227,7 @@ def maas_access():
 def workflow():
     d = Diagram('Card Scout: analyze, then verify', 'The generated Go app calls a fixed platform API; models and credentials stay on the platform.', 760)
     rows = [(145, '1  Analyze the batch', [('105 source images', ['102 Pokémon + 3 controls']), ('D3 vision decisions', ['Card kind + rarity symbol']), ('Ranked card feed', ['Common, Uncommon, Rare'])]),
-            (410, '2  Check a selected Pokémon card', [('Select Check price', ['One eligible card at a time']), ('Native OpenShift AI agent', ['DeepSeek through MaaS']), ('Read-only MCP tool', ['TCGdex catalogue + prices'])])]
+            (410, '2  Check a selected Pokémon card', [('Select Check price', ['One eligible card at a time']), ('Native OpenShift AI agent', ['Amazon Ergo through MaaS']), ('Read-only MCP tool', ['TCGdex catalogue + prices'])])]
     for n, (y, label, nodes) in enumerate(rows):
         d.group(20, y, 1080, 220, label)
         for j, (title, body) in enumerate(nodes):
@@ -302,8 +271,7 @@ def rarity():
 
 def main():
     architecture(); serving(); cicd(); observability()
-    if PLATFORM == 'aro':
-        maas_access(); workflow(); rarity()
+    maas_access(); workflow(); rarity()
 
 
 if __name__ == '__main__':

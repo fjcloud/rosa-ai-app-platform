@@ -1,83 +1,123 @@
 = Act 0 — Get in
 
-Your RHDP environment already contains a ROSA cluster and a bastion. Open its browser terminal, log in to that cluster, and clone the workshop. RHDP has already configured the cluster's AWS Marketplace billing.
+ifndef::workshop-branch[]
+:workshop-branch: main
+endif::[]
+
+include::ROOT:partial$pr-preview.adoc[]
+
+Connect to your assigned ROSA cluster and create two accounts. Use
+`workshop-admin` to prepare the platform and `dev` to build Card Scout.
 
 [NOTE]
 ====
-*Estimated time:* 10 minutes +
-*Persona:* Platform Engineer +
-*Blocking:* Act 1 needs OpenShift 4.22 or later, cluster-admin access, and at least five Ready `m6a.xlarge` CPU workers (or equivalent capacity), plus the GPU worker added in Lab 1.1. Lab 1.1 adds the GPU machine pool to this existing cluster.
+*Time:* about 10 minutes. +
+*Needs:* an assigned ROSA hosted control plane (HCP) cluster on OpenShift 4.22
+or later, its administrator access details, and the RHDP AWS and ROSA logins.
 ====
 
-== Open your environment
+== 1. Open the cluster terminal
 
-Your facilitator provides an assigned environment, its access details, and the
-*workshop ID, email, and workshop password*. Environment ordering and assignment
-are handled by the facilitator.
+Open https://fjcloud.github.io/cloud-terminal-pages/?workshop=rosa-ai-app-platform[Cloud Terminal for ROSA]
+or your facilitator’s link. Enter your *workshop ID, assigned email and workshop
+password*, then click *Open workshop*.
 
-. Open https://fjcloud.github.io/cloud-terminal-pages/?workshop=rosa-ai-app-platform[Cloud Terminal for ROSA], or the participant link supplied by your facilitator.
-. Enter the workshop ID, assigned email and workshop password, then click
-  *Open workshop*. The launcher retrieves your assigned terminal automatically.
-
-The guide opens beside the existing WeTTY terminal. If the terminal stays blank
-or asks for a login, use *Open in new tab* and the access details supplied by your
-facilitator. Closing the page does not extend the environment's lifetime.
-
-== Check AWS and ROSA
-
-The bastion already has AWS and ROSA credentials. Keep the RHDP Red Hat login: it belongs to the organization that owns this cluster and its billing association.
+The browser shell beside this guide is the *cluster terminal*. Run Acts 0 and
+1 there. Act 2 uses the terminal inside Dev Spaces.
 
 [source,sh,role=execute]
 ----
+# Check the administrator session supplied with the lab.
+oc whoami
+# Check the assigned AWS account.
 aws sts get-caller-identity --query Account --output text
+# Check that the ROSA CLI is signed in to the assigned Red Hat organization.
 rosa whoami
-rosa list clusters
 ----
 
-Use the *existing ROSA HCP cluster* supplied by your facilitator. Lab 1.1 reads its ID from your OpenShift login and reuses an existing worker subnet. Do not create a second cluster or change its billing account.
+If OpenShift requires a login, use the administrator and API URL provided with
+the lab. Run `oc login <api-url> -u cluster-admin` and enter the supplied
+password at the prompt.
 
-== Log in to OpenShift
+[source,sh,role=execute,subs="+attributes"]
+----
+# Clone the workshop so later commands can read its manifests.
+cd "$HOME"
+git clone --branch {workshop-branch} https://github.com/fjcloud/rosa-ai-app-platform.git
+cd rosa-ai-app-platform
+# Verify cluster version, permissions and initial worker readiness.
+bash scripts/onboard.sh
+# Match the current OpenShift API to the assigned ROSA cluster.
+bash scripts/discover-rosa.sh
+# Load its cluster ID and AWS region into this terminal.
+source state/workshop.env
+----
 
-First check whether your terminal is already logged in:
+Check that both scripts succeed before continuing.
+
+The assigned cluster already has its cloud resources and Marketplace billing
+association. The discovery script checks that the current AWS account owns the
+connected cluster.
+
+== 2. Create workshop-admin and dev
+
+HTPasswd stores password hashes. Create both users in the same private file.
+Each command asks for a password twice. Keep both passwords for this lab, using
+at least 14 characters with uppercase and lowercase letters and a number or symbol.
 
 [source,sh,role=execute]
 ----
-oc whoami
+# Check for an existing workshop login provider.
+rosa list idps --cluster "$CLUSTER"
 ----
 
-If it is not, open the cluster console using the URL and credentials supplied by your facilitator. Select your user menu, then *Copy login command*, and run that command in this terminal. The facilitator must provide an account with cluster-admin permissions for the platform labs.
-
-If your ROSA environment's access instructions require creating its initial `cluster-admin` user, follow those instructions once for the existing cluster, then use the generated login command. Do not reset an existing participant's credentials.
+If `workshop` already exists with both users, keep their passwords and skip creating the provider. On a fresh lab, run:
 
 [source,sh,role=execute]
 ----
+# Keep the password file private.
+umask 077
+mkdir -p state
+touch state/workshop.htpasswd
+# Add the platform administrator.
+htpasswd -B state/workshop.htpasswd workshop-admin
+# Add the developer to the same file.
+htpasswd -B state/workshop.htpasswd dev
+# Register and manage the provider through the ROSA hosted control plane.
+rosa create idp --cluster "$CLUSTER" --type htpasswd --name workshop \
+  --from-file state/workshop.htpasswd
+----
+
+[source,sh,role=execute]
+----
+# If workshop-admin is missing from cluster-admins, grant it the role.
+rosa list users --cluster "$CLUSTER"
+rosa grant user cluster-admin --cluster "$CLUSTER" --user workshop-admin
+----
+
+Project access for `dev` is prepared in Lab 1.7.
+
+== 3. Switch to workshop-admin
+
+[IMPORTANT]
+====
+*Allow 1–3 minutes for ROSA to make the provider and role available.* If login
+or the permission check fails, wait one minute and retry.
+====
+
+[source,sh,role=execute]
+----
+# Enter the workshop-admin password you just chose.
+oc login -u workshop-admin
+# Expect workshop-admin.
 oc whoami
-oc get nodes
+# Expect yes. Keep this identity for the platform labs.
 oc auth can-i '*' '*' --all-namespaces
+# Print the cluster console URL.
 oc whoami --show-console
 ----
 
-The workers must be Ready and the permission check must return `yes`. If access or quota for the GPU pool is missing, ask your facilitator before Act 1.
+In the console choose the *workshop* login provider, sign in as
+`workshop-admin` and verify the user menu. Keep the `dev` account for Act 2.
 
-== Clone the workshop
-
-[source,sh,role=execute]
-----
-cd "$HOME"
-git clone https://github.com/fjcloud/rosa-ai-app-platform.git
-cd rosa-ai-app-platform
-bash scripts/onboard.sh
-----
-
-Do not continue if the check fails. The catalog can assign a 4.19 cluster even though this guide needs 4.22. A suggested “next version” such as 4.19.51 is only a patch in the same minor release. Ask the facilitator to complete supported minor upgrades or provide a compatible environment before Act 1.
-
-Keep this directory for all later `oc apply -k deploy/...` commands. The check validates the existing login and worker readiness; it does not provision a cluster, create users, or alter billing.
-
-== Checkpoint
-
-* [x] Connected to the assigned RHDP bastion
-* [x] Existing ROSA cluster accessible with cluster-admin permissions
-* [x] Workers Ready
-* [x] Workshop repository cloned
-
-Continue to *Lab 1.1 — Deploy a GPU Machine Pool*.
+Continue to xref:200-platform/lab_1_operators.adoc[Lab 1.1 — Install All Operators].
