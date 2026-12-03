@@ -31,7 +31,7 @@ class RosaProvider(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual(route["targetModel"], "us.amazon.ergo-1.0")
         self.assertEqual(payload["model"], route["targetModel"])
-        self.assertGreaterEqual(payload["max_tokens"], 8192)
+        self.assertGreaterEqual(payload["max_completion_tokens"], 8192)
         self.assertEqual(payload["reasoning_effort"], "medium")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-key")
         secret, provider = bedrock.provider_resources(host, "test-key")["items"]
@@ -52,5 +52,6 @@ class RosaProvider(unittest.TestCase):
         self.assertNotIn("test-key", str(error.exception))
 
     def test_invalid_region_cannot_change_target_host(self):
-        with self.assertRaises(ValueError):
-            bedrock.endpoint("us-east-1.invalid.test/path")
+        for region in ("eu-west-1", "us-east-1.invalid.test/path"):
+            with self.subTest(region=region), self.assertRaises(ValueError):
+                bedrock.endpoint(region)

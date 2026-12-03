@@ -3,7 +3,6 @@
 import argparse
 import base64
 import json
-import re
 import subprocess
 import urllib.error
 import urllib.request
@@ -14,8 +13,8 @@ SECRET_NAME = "bedrock-provider-key"
 
 
 def endpoint(region):
-    if not re.fullmatch(r"[a-z]{2}(?:-[a-z]+)+-[1-9][0-9]*", region):
-        raise ValueError("Enter a commercial AWS Region, for example us-east-1.")
+    if region not in {"us-east-1", "us-east-2", "us-west-1", "us-west-2"}:
+        raise ValueError("Use a US Bedrock Region for the Ergo US inference profile.")
     return f"bedrock-runtime.{region}.amazonaws.com"
 
 
@@ -25,7 +24,7 @@ def check_chat(host, token):
         data=json.dumps({
             "model": MODEL_ID,
             "messages": [{"role": "user", "content": "Reply with one short sentence."}],
-            "max_tokens": 8192,
+            "max_completion_tokens": 8192,
             "reasoning_effort": "medium",
         }).encode(),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
@@ -41,7 +40,8 @@ def check_chat(host, token):
     except urllib.error.HTTPError as error:
         raise RuntimeError(
             f"Bedrock Chat Completions returned HTTP {error.code}. "
-            "Check model availability and the lab account's InvokeModel and CallWithBearerToken permissions."
+            "Check the Ergo US inference profile, allowed destination Regions, "
+            "and the lab account's InvokeModel and CallWithBearerToken permissions."
         ) from None
     if not (payload.get("choices") and payload["choices"][0]["message"].get("content")):
         raise RuntimeError("Bedrock did not return a chat response.")
@@ -80,7 +80,7 @@ def provider_resources(host, token):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--region", default="us-east-1", help="Bedrock inference region")
+    parser.add_argument("--region", default="us-east-1", help="US Bedrock inference region")
     args = parser.parse_args()
     host = endpoint(args.region)
 

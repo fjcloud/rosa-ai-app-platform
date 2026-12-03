@@ -1,8 +1,8 @@
 # Workshop validation
 
-The ROSA Card Scout migration reuses the ARO application contract, dataset,
-runtime images and platform tests. The AWS environment still needs a fresh
-end-to-end run.
+ROSA Card Scout reuses the ARO application contract, dataset, d3-mini image
+and platform tests. OpenCode and the agent use Amazon Ergo through MaaS.
+The AWS environment still needs a fresh end-to-end run.
 
 ## Local
 

@@ -14,7 +14,8 @@ the developer generates and ships a Go app, then both inspect usage and traces.
 . Follow Act 0 to create `workshop-admin` and `dev` through the ROSA CLI.
   Use `workshop-admin` for platform setup and `dev` for the workspace.
 
-The AWS account needs Bedrock Amazon Ergo 1.0 inference access in `us-east-1`
+The AWS account needs access to the Ergo US inference profile in Bedrock
+from `us-east-1`
 and EC2 capacity for one `m6a.2xlarge` CPU worker and one `g4dn.2xlarge` T4
 worker in existing private subnets. The default profile uses On-Demand workers
 and EBS `gp3-csi` volumes.
@@ -40,7 +41,8 @@ image::content/modules/ROOT/assets/images/architecture-overview.svg["Card Scout 
 `content/` contains the Antora guide, `deploy/` the manifests,
 `examples/card-scout/` the prepared service and dataset, and `e2e/` the checks.
 The decision runtime reuses the ARO image. The ROSA Card Scout platform image
-is built from this repository and pinned by digest. Both workshop editions
+is built from this repository and pinned by digest in `deploy/card-scout/platform.yaml`.
+The https://github.com/fjcloud/aro-ai-app-platform/actions/runs/47124803935[shared registry build] records its source revision and test results. Both workshop editions
 use the same app API and dataset.
 
 Run `python3 -m pip install -r e2e/requirements.txt` in a virtual environment,

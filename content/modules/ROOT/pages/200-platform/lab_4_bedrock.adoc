@@ -1,4 +1,4 @@
-= Lab 1.4 — Connect Amazon Ergo on Amazon Bedrock
+= Lab 1.4 — Connect Amazon Ergo on Bedrock
 
 include::ROOT:partial$pr-preview.adoc[]
 

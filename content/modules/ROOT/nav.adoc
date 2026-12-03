@@ -8,7 +8,7 @@
 * xref:200-platform/lab_1_operators.adoc[Lab 1.1 — Install All Operators]
 * xref:200-platform/lab_2_workers.adoc[Lab 1.2 — Add CPU and GPU Workers]
 * xref:200-platform/lab_3_platform_services.adoc[Lab 1.3 — Enable Platform Services]
-* xref:200-platform/lab_4_bedrock.adoc[Lab 1.4 — Connect Amazon Ergo on Amazon Bedrock]
+* xref:200-platform/lab_4_bedrock.adoc[Lab 1.4 — Connect Amazon Ergo on Bedrock]
 * xref:200-platform/lab_3_openshift_ai_overview.adoc[Lab 1.5 — Publish Amazon Ergo through MaaS]
 * xref:200-platform/lab_4_decision_model.adoc[Lab 1.6 — Serve d3-mini]
 * xref:200-platform/lab_5_agents_md.adoc[Lab 1.7 — Prepare Developer Access]

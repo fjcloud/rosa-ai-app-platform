@@ -35,7 +35,7 @@ def completion():
     require(endpoint == 'https://' + resource('gateway', 'maas-default-gateway', 'openshift-ingress')['spec']['listeners'][0]['hostname'] + '/v1', 'Workspace uses the MaaS HTTPS base URL')
     request = urllib.request.Request(endpoint + '/chat/completions', data=json.dumps({
         'model': 'amazon-ergo', 'messages': [{'role': 'user', 'content': 'Reply with ROSA_WORKSHOP_OK.'}],
-        'max_tokens': 8192,
+        'max_completion_tokens': 8192,
     }).encode(), headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
     with urllib.request.urlopen(request, timeout=180) as response:
         result = json.load(response)
@@ -89,7 +89,7 @@ def platform():
     secret = resource('secret', 'ai-provider-openai-api-key', 'openshift-operators')['data']
     endpoint = base64.b64decode(secret['OPENAI_BASE_URL']).decode().rstrip('/')
     invalid = urllib.request.Request(endpoint + '/chat/completions', data=json.dumps({
-        'model': 'amazon-ergo', 'messages': [{'role': 'user', 'content': 'Hello'}], 'max_tokens': 8192,
+        'model': 'amazon-ergo', 'messages': [{'role': 'user', 'content': 'Hello'}], 'max_completion_tokens': 8192,
     }).encode(), headers={'Content-Type': 'application/json', 'Authorization': 'Bearer invalid-workshop-key'})
     try:
         with urllib.request.urlopen(invalid, timeout=30):
