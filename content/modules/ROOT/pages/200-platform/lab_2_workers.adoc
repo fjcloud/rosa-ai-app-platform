@@ -98,4 +98,33 @@ facilitator. A quota error needs sufficient regional quota. An insufficient
 capacity error needs an existing private subnet in another offering zone.
 Lab 1.3 enables the NVIDIA drivers and verifies the allocatable GPU.
 
+In the OpenShift console, go to *Compute → Nodes*. Open the GPU node and verify
+the `workshop.fjcloud.io/gpu=t4` label and the `nvidia.com/gpu` taint.
+
+== Verify operators and prepare build tasks
+
+Lab 1.1 started the operator installations in the background. Wait for them
+before applying the platform instances. Use the OpenShift 4.22 or later CLI.
+
+include::ROOT:partial$run-cluster.adoc[]
+
+[source,sh,role=execute]
+----
+# Wait up to 15 minutes for OLM to create the required controller deployments.
+oc wait --for=create -f deploy/operators/readiness.yaml --timeout=900s
+# Wait for their controllers to become Available.
+oc wait --for=condition=Available -f deploy/operators/readiness.yaml --timeout=900s
+# Wait for the default OpenShift Pipelines configuration.
+oc wait --for=create tektonconfig/config --timeout=300s
+oc wait tektonconfig/config --for=condition=Ready --timeout=600s
+# Prepare the Git clone and Buildah tasks used by the Card Scout pipeline.
+python3 scripts/install-pipeline-tasks.py
+----
+
+The helper uses the installed Red Hat tasks and sets the workspace mount used
+by the template. The build runs in a Linux user namespace.
+
+If an operator wait times out, inspect OLM conditions and Pending pods before
+applying the platform instances.
+
 Continue to xref:200-platform/lab_3_platform_services.adoc[Lab 1.3 — Enable Platform Services].
