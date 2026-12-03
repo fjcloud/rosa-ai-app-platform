@@ -1,125 +1,95 @@
 = AI-Powered Developer Platform on ROSA
 
-Welcome to the *AI-Powered Developer Platform on ROSA* workshop.
+include::ROOT:partial$pr-preview.adoc[]
 
-The story for today is a Monday at a company that wants its coding model to run inside its OpenShift cluster. This morning the platform team publishes Qwen3.8. This afternoon a developer ships an app with it. You wear both hats, then you look at the GPU and token bill.
+Build *Card Scout*: analyze a complete English Base Set collection, rank likely rare cards and ask a native OpenShift AI agent to verify a selected card and retrieve dated market prices.
 
+You play two roles. The *platform engineer* prepares OpenShift AI, a managed DeepSeek endpoint, one local T4 decision model and the delivery tools. The *developer* uses OpenCode and a short app contract to generate and ship a small Go UI from scratch. Finally, inspect model usage, agent tools and MLflow traces.
 
-== Who This Workshop Is For
+== Know your roles and screens
 
-[cols="1,1", options="header"]
+*The application is the outcome; the platform is the reusable capability.* You
+will first make models, identity, delivery and observability available once,
+then consume them as a developer without repeating the platform installation.
+
+[cols="1,2,2",options="header"]
 |===
-| Persona | Role in This Workshop
-
-| *Platform Engineer* (morning)
-| Provisions GPU capacity, installs operators, publishes Qwen3.8 behind a governed OpenAI-compatible API, and hands developers a short `AGENTS.md`.
-
-| *Developer* (afternoon)
-| Launches OpenShift Dev Spaces, talks to OpenCode backed by that in-cluster LLM, ships a real app through Tekton and Argo CD.
-|===
-
-== What You Will Build
-
-image::architecture-overview.svg["In-cluster coding agent on ROSA",align="center",link=self]
-
-The LLM writes the app. Qwen3.8 is a *platform* capability.
-
-=== Act 1 — Platform
-* A fixed-size *GPU machine pool* on ROSA — one NVIDIA L40S, no manual EC2
-* *OpenShift AI* Models-as-a-Service serving *Qwen3.8-27B* (Red Hat AI INT4) behind one HTTPS front door and one `sk-oai-` key
-* *OpenShift Dev Spaces* pointed at that gateway
-* *AGENTS.md* — project instructions for OpenCode
-* *OpenShift GitOps* (Argo CD) and *OpenShift Pipelines* (Tekton)
-
-=== Act 2 — Developer
-* A personal Git repository on *ephemeral Git* (workshop-scoped, no GitHub account)
-* A *Fortune Cookie* Go app generated live by OpenCode + Qwen3.8
-* Image build and GitOps deploy from git, ephemeral Git, and `oc` — no Ansible, no local Docker
-
-=== Act 3 — The bill
-* NVIDIA DCGM GPU metrics and vLLM token metrics in the same console
-* MaaS subscription quota — how the platform team limits token consumption
-
-== Learning Outcomes
-
-After completing this workshop, you will understand:
-
-* How ROSA managed machine pools give you GPU capacity without EC2 complexity
-* How OpenShift AI (`LLMInferenceService` + Models-as-a-Service) is a governed OpenAI-compatible API on your cluster
-* How `AGENTS.md` gives the coding agent platform conventions, backed by deployment checks
-* How Dev Spaces + OpenCode is an AI-augmented inner loop with no laptop install
-* How Tekton and Argo CD form a GitOps path from a single repository
-* How GPU utilization and token counters help assess capacity while infrastructure is billed for provisioned time
-
-== How to follow the labs
-
-The morning/afternoon story represents two roles; you play both. Allow roughly half a day, including provisioning and image downloads. Timings are estimates.
-
-Run Acts 0 and 1 in the *bastion terminal* from Cloud Terminal. In Act 2, switch to the *Dev Spaces terminal* in the browser IDE. Lab 3.1 names the terminal to use for each task. Paste shell blocks into a terminal and prompt blocks into OpenCode. Use `/exit` to leave OpenCode, or open another terminal for checkpoint commands.
-
-The platform uses cluster-wide resources and the app uses fixed namespace names. Use one assigned cluster per participant. If several people share a cluster, the facilitator runs Act 1 once and assigns isolated app names, manifests and permissions before Act 2.
-
-== Workshop Structure
-
-[cols="1,1,3,1", options="header"]
-|===
-| Act | Lab | Topic | Duration
-
-| *0 — Get in*
-| —
-| Connect to the existing RHDP cluster and log in with `oc`
-| 10 min
-
-.4+| *1 — Build the platform*
-| 1.1
-| Deploy a GPU Machine Pool
-| 15 min (5 active)
-
-| 1.2
-| Install Platform Operators
-| 5 min active / ~20 min background
-
-| 1.3
-| Publish Qwen3.8 as a Service
-| 15 min active / model loads in background
-
-| 1.4
-| Hand the Keys (`AGENTS.md` + Dev Spaces URL)
-| 10 min
-
-.2+| *2 — First day*
-| 2.1
-| Launch Your Dev Space
-| 10 min
-
-| 2.2
-| Prompt to Deployment (generate, ship, change)
-| 35 min
-
-| *3 — The bill*
-| 3.1
-| GPU and Token Metrics
-| 15 min
-
-| *—*
-| —
-| Conclusion & Q&A
-| 10 min
+| Persona | Terminal | Browser login
+| Platform engineer | The existing *cluster terminal* beside this guide. Use `~/rosa-ai-app-platform`. | `workshop-admin`, created in Act 0.
+| Developer | *Dev Spaces → Terminal → New Terminal*, in `$PROJECT_SOURCE`. | `dev`, created in Act 0. Dev Spaces automatically authenticates the CLI as the same user.
 |===
 
-[TIP]
-====
-*Readiness gates:* GPU provisioning, operator installs and model loading take time. Continue when the guide says work can run in the background, and complete each readiness check before starting the next dependent step.
-====
+Each command block identifies the terminal to use. Browser logins use the
+passwords chosen in Act 0; model APIs use the keys prepared in Act 1.
+
+[cols="1,3",options="header"]
+|===
+| Term | What it means here
+| Operator | A controller that installs and maintains a product after you create its configuration resource.
+| Platform service | A running capability shared by developers: browser IDE, model serving, MaaS gateway, delivery or trace storage. An operator subscription alone is not a running service.
+| MaaS | *Models-as-a-Service*: a common model API with access policy, API keys and token allowances, including external models on Amazon Bedrock.
+| Project / namespace | An isolation boundary for application resources and permissions; for example `llm-serving` or `card-scout-dev`.
+| DSC | *DataScienceCluster*: the administrator's OpenShift AI configuration, created in Lab 1.3.
+|===
+
+== The workshop in five steps
+
+. *Platform:* apply all operator manifests with `oc`.
+. *Infrastructure:* add one CPU worker and one single-T4 worker, then enable platform instances.
+. *Models:* connect to DeepSeek on Amazon Bedrock, publish it through OpenShift AI MaaS, and serve d3-mini on the T4.
+. *Developer preflight:* from Dev Spaces, explain and test each API independently with `curl | jq`, using the MaaS key for DeepSeek.
+. *Application:* generate from `APP_CONTRACT.md`, analyze the prepared images, browse rarity predictions and check a price through the native agent.
+
+== What you build
+
+image::architecture-overview.svg["Card Scout architecture: coding through MaaS, local D3 analysis and native agent research",align="center",link=self]
+
+*DeepSeek* generates the application and powers its price agent, using separate
+MaaS keys. *d3-mini* classifies images without generating prose. OpenShift AI/KServe
+serves it on one T4. The prepared service owns models, tools, persistence and
+tracing; the generated application calls one API and needs no model credential.
+
+The dataset contains all 102 English Base Set cards from 1999, using 1st Edition
+scans: 69 Pokémon, 26 Trainers and seven Energy cards. Three negative controls
+(Pikachu artwork, Yu-Gi-Oh! and Magic Black Lotus) bring the batch to 105 images.
+Model predictions and
+verified catalogue rarity remain distinct. The edition stamp is not a rarity
+symbol. Market references retain their currency, source and update timestamp;
+a catalogue aggregate is not a verified 1st Edition valuation.
+
+== Workshop structure
+
+[cols="1,2,3",options="header"]
+|===
+| Act | Role | Labs
+| 0 — Get in | Platform Engineer | Connect to the assigned ROSA HCP environment and discover its AWS region and cluster ID.
+| 1 — Build the platform | Platform Engineer | Apply all operator manifests; add one eight-vCPU worker and one single-T4 worker; enable platform instances; connect to DeepSeek and publish it through MaaS; serve d3-mini and prepare scoped developer access, the runtime agent and tracing.
+| 2 — First day | Developer | Open Dev Spaces; learn the decision-model contract and test both models independently with curl + jq; generate Card Scout from APP_CONTRACT.md; ship through Tekton and Argo CD; analyze images and verify a card price.
+| 3 — Observe and evaluate | Both | Compare coding, agent and GPU usage; inspect traces and exercise the same bounded tools in the Playground.
+|===
+
+Allow roughly half a day including operator installation, GPU provisioning and downloads. Operator installation and worker creation use explicit `oc`, `rosa` and `aws` commands and supplied manifests. Run Acts 0 and 1 in the *cluster terminal*. Act 2 runs in the *Dev Spaces terminal*. Paste shell blocks into the named terminal and prompt blocks into OpenCode; use `/exit` to return to the shell. JSON responses are formatted with `jq`.
+
+== How to read the executable examples
+
+Comments beginning with `#` explain the command immediately below them.
+A backslash at the end of a line joins the next line to the *same command*; paste that whole
+command together. JSON bodies stay valid JSON and cannot contain shell comments,
+so their purpose is explained in the surrounding text. `jq` formats or selects
+JSON output; it does not create a successful result when the upstream call fails.
+
+Waits are marked in *IMPORTANT* callouts with a usual duration and a maximum.
+`Waiting for ...` during an image download is different from `ImagePullBackOff`,
+a failed condition, or a timeout. Each lab includes an expected result and a web
+checkpoint.
 
 == Prerequisites
 
-You will need:
+* Assigned RHDP *ROSA HCP* environment, OpenShift 4.22+, Ready workers and browser terminal.
+* Cluster-admin access for the platform role; Act 0 creates separate `workshop-admin` and `dev` logins, and Lab 1.7 prepares the developer projects.
+* Bedrock inference access in `us-east-1`, plus On-Demand quota and capacity for `m6a.2xlarge` and `g4dn.2xlarge` in the ROSA region.
+* A browser; no laptop model, Docker, API key or GitHub account is required from participants.
 
-* A web browser and an assigned RHDP ROSA environment with a ready cluster and a WeTTY terminal
-* Cluster-admin access to that existing cluster
-* ROSA and AWS permissions, regional quota and capacity for one On-Demand `g6e.xlarge` GPU worker
-* At least five `m6a.xlarge` CPU workers, or equivalent allocatable capacity, in addition to the GPU
-* This workshop repository (cloned at the end of Act 0) — not the Go app template
+Use one assigned cluster per participant. A shared cluster requires the facilitator to isolate app names, namespaces and permissions before the workshop.
 
-Let's get started.
+Continue to *Act 0 — Get in*.

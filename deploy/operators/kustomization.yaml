@@ -15,13 +15,13 @@ resources:
   - nvidia-subscription.yaml
   # OpenShift Dev Spaces
   - devspaces-subscription.yaml
+  - image-puller-subscription.yaml
   # OpenShift GitOps (Argo CD)
   - gitops-namespace.yaml
   - gitops-operatorgroup.yaml
   - gitops-subscription.yaml
   # OpenShift Pipelines (Tekton)
   - pipelines-subscription.yaml
-  # Bundled Tekton catalog tasks (git-clone, buildah) for developer pipelines
   # cert-manager (required by LeaderWorkerSet and Connectivity Link TLS)
   - cert-manager-namespace.yaml
   - cert-manager-operatorgroup.yaml
@@ -34,3 +34,6 @@ resources:
   - rhcl-namespace.yaml
   - rhcl-operatorgroup.yaml
   - rhcl-subscription.yaml
+  # Native OpenShift AI observability dashboards and metrics storage
+  - coo.yaml
+  - opentelemetry.yaml

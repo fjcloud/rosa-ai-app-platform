@@ -2,9 +2,11 @@
 # Bounded, read-only operator checks. Do not apply instances after a failed check.
 set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bash "$SCRIPT_DIR/check-version.sh"
 TIMEOUT=${OPERATOR_WAIT_SECONDS:-600}
 [[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { echo 'OPERATOR_WAIT_SECONDS must be a positive integer.' >&2; exit 1; }
+
+# Refuse to install the workshop on an older or still-upgrading cluster.
+bash "$(dirname "${BASH_SOURCE[0]}")/check-version.sh"
 
 wait_deploy() {
   local ns=$1 dep=$2 deadline=$((SECONDS + TIMEOUT))
@@ -30,3 +32,5 @@ wait_deploy openshift-lws-operator openshift-lws-operator
 wait_deploy cert-manager cert-manager
 wait_deploy openshift-pipelines tekton-pipelines-controller
 wait_deploy openshift-gitops openshift-gitops-server
+wait_deploy openshift-cluster-observability-operator observability-operator
+wait_deploy openshift-opentelemetry-operator opentelemetry-operator-controller-manager

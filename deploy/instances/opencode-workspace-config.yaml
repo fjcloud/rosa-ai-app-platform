@@ -1,12 +1,10 @@
-# OpenCode reads $XDG_CONFIG_HOME/opencode/opencode.json (default: ~/.config/opencode).
-# The official injector wrapper always mkdir /tmp/opencode-home/.local first. Do not
-# ConfigMap-mount files under that path: kubelet creates the parents as root:root
-# and the workspace user gets EACCES. XDG_* below keeps config/state on the home PVC.
+# Keep the read-only model configuration outside the writable user home.
+# Mounting files under ~/.config makes kubelet create root-owned parent directories
+# on a fresh home, preventing the Red Hat UDI entrypoint from initializing it.
+# OPENCODE_CONFIG selects the managed file; writable state stays on the home PVC.
 #
-# Developers call Models-as-a-Service (not the predictor Service). The API model id
-# stays "qwen3"; the display name is Qwen3.8. After MaaS is Ready, mint a key:
-#   bash deploy/inference/mint-workshop-key.sh
-# That writes Secret ai-provider-openai-api-key (OPENAI_API_KEY + OPENAI_BASE_URL).
+# OpenCode calls DeepSeek through MaaS. Only the gateway URL and a MaaS key
+# enter workspaces; the Bedrock provider key stays in llm-serving.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -20,6 +18,7 @@ metadata:
   annotations:
     controller.devfile.io/mount-as: env
 data:
+  OPENCODE_CONFIG: /etc/workshop-opencode/opencode.json
   XDG_CONFIG_HOME: /home/user/.config
   XDG_DATA_HOME: /home/user/.local/share
   XDG_STATE_HOME: /home/user/.local/state
@@ -37,16 +36,16 @@ metadata:
     controller.devfile.io/watch-configmap: "true"
   annotations:
     controller.devfile.io/mount-as: subpath
-    controller.devfile.io/mount-path: /home/user/.config/opencode
+    controller.devfile.io/mount-path: /etc/workshop-opencode
     controller.devfile.io/mount-on-start: "true"
 data:
   opencode.json: |
     {
       "$schema": "https://opencode.ai/config.json",
       "provider": {
-        "qwen3": {
+        "deepseek": {
           "npm": "@ai-sdk/openai-compatible",
-          "name": "Qwen3.8",
+          "name": "DeepSeek V3.2",
           "options": {
             "baseURL": "{env:OPENAI_BASE_URL}",
             "apiKey": "{env:OPENAI_API_KEY}",
@@ -54,26 +53,26 @@ data:
             "timeout": 600000
           },
           "models": {
-            "qwen3": {
-              "name": "Qwen3.8",
+            "deepseek-v32": {
+              "name": "DeepSeek V3.2",
               "limit": {
-                "context": 262144,
-                "output": 32768
+                "context": 131072,
+                "output": 8192
               }
             }
           }
         }
       },
-      "model": "qwen3/qwen3",
+      "model": "deepseek/deepseek-v32",
       "autoupdate": false
     }
   opencode.jsonc: |
     {
       "$schema": "https://opencode.ai/config.json",
       "provider": {
-        "qwen3": {
+        "deepseek": {
           "npm": "@ai-sdk/openai-compatible",
-          "name": "Qwen3.8",
+          "name": "DeepSeek V3.2",
           "options": {
             "baseURL": "{env:OPENAI_BASE_URL}",
             "apiKey": "{env:OPENAI_API_KEY}",
@@ -81,16 +80,16 @@ data:
             "timeout": 600000
           },
           "models": {
-            "qwen3": {
-              "name": "Qwen3.8",
+            "deepseek-v32": {
+              "name": "DeepSeek V3.2",
               "limit": {
-                "context": 262144,
-                "output": 32768
+                "context": 131072,
+                "output": 8192
               }
             }
           }
         }
       },
-      "model": "qwen3/qwen3",
+      "model": "deepseek/deepseek-v32",
       "autoupdate": false
     }

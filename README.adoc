@@ -1,50 +1,47 @@
 = AI Developer Platform on ROSA
 
-Cloud SSAs use this guide to prepare access and lead participants through the platform and developer roles. Start with an *existing ROSA cluster* from Red Hat Demo Platform. RHDP prepares the cluster, bastion, AWS credentials, Red Hat login, and Marketplace billing.
+Build *Card Scout* on an existing Red Hat OpenShift Service on AWS hosted
+control plane (ROSA HCP) cluster. The platform engineer prepares two model APIs,
+the developer generates and ships a Go app, then both inspect usage and traces.
 
 == Run the workshop
 
-. Order a ROSA workshop environment on https://demo.redhat.com[Red Hat Demo Platform], wait until it is ready, and assign participant access.
-. Open https://fjcloud.github.io/cloud-terminal-pages/[Cloud Terminal], choose *AWS · AI developer platform on ROSA*, and enter the *workshop ID, assigned email, and workshop password*.
-. The launcher retrieves the assigned Showroom URL. Shared workshop links contain only the guide and workshop ID; each participant signs in separately.
-. Follow Act 0 to log in with `oc`, clone this repository, and run `bash scripts/onboard.sh`.
+. Assign each participant an RHDP environment with a ready ROSA HCP cluster
+  on OpenShift 4.22+, a bastion and WeTTY. Keep the environment’s AWS and ROSA
+  sessions and Marketplace billing association.
+. Open https://fjcloud.github.io/cloud-terminal-pages/?workshop=rosa-ai-app-platform[Cloud Terminal for ROSA].
+  Enter the workshop ID, assigned email and workshop password.
+. Follow Act 0 to create `workshop-admin` and `dev` through the ROSA CLI.
+  Use `workshop-admin` for platform setup and `dev` for the workspace.
 
-The platform labs require an existing ROSA HCP cluster, cluster-admin access, OpenShift 4.22 or later, and AWS GPU quota. Allocate at least five `m6a.xlarge` CPU workers for the platform, in addition to the GPU worker. Lab 1.1 detects the connected cluster and reuses its worker subnet to create one GPU node. The workshop adds the GPU pool, platform operators, model serving, and developer tooling; it does not create the base cluster.
+The AWS account needs Bedrock DeepSeek V3.2 inference access in `us-east-1`
+and EC2 capacity for one `m6a.2xlarge` CPU worker and one `g4dn.2xlarge` T4
+worker in existing private subnets. The default profile uses On-Demand workers
+and EBS `gp3-csi` volumes.
 
-Check the actual completed cluster version before assigning participants. RHDP can deliver a 4.19 cluster even when the catalog advertises a newer patch. The workshop’s MaaS/Gateway API path requires 4.22; upgrading from 4.19.50 to 4.19.51 does not meet that prerequisite. The facilitator must complete supported minor upgrades of the control plane and worker pools, or provide a compatible assignment, before Act 1. OpenShift AI’s broader version support is not a validation of this entire workshop on 4.19.
+== What you build
 
-The facilitator can expand the default CPU pool before participants start:
+image::content/modules/ROOT/assets/images/architecture-overview.svg["Card Scout on ROSA",align="center",link=self]
 
-[source,sh]
-----
-CLUSTER_ID=$(oc get infrastructure cluster -o jsonpath='{.status.infrastructureName}')
-rosa edit machinepool workers --cluster "$CLUSTER_ID" --replicas 5
-----
-
-Wait for the new workers to become Ready, then run the onboarding check. Keep the GPU pool at one replica.
-
-== Architecture
-
-[source,text]
-----
-Dev Spaces / OpenCode ──> MaaS gateway ──> Qwen3.8 / vLLM / one L40S
-          │ generates
-          ▼
-     Fortune Cookie ──> ephemeral Git ──> Tekton ──> Argo CD ──> HTTPS app
-----
-
-The model helps write the application; Fortune Cookie does not call it at runtime. Inference stays on ROSA. Source is pushed to the template’s external ephemeral Git service. On-Demand is the default; Spot launches were denied by the tested RHDP account’s organization policy.
-
-Use one assigned cluster per participant. On a shared cluster, the facilitator prepares the platform once and isolates each app’s namespaces and access.
-
-== Content
-
-Instruction pages are in `content/modules/ROOT/pages`; Kubernetes manifests are in `deploy`. The content builds with Antora and is published on https://fjcloud.github.io/rosa-ai-app-platform/modules/index.html[GitHub Pages].
-
-Provisioning an independent cluster remains available through https://github.com/fjcloud/rosa-quickstart[rosa-quickstart], outside the participant onboarding flow. Do not run it in an assigned RHDP environment that already has a cluster.
+* OpenCode and the native OpenShift AI agent use separate MaaS subscriptions
+  for DeepSeek V3.2 on Amazon Bedrock.
+* d3-mini runs on one T4 and classifies an English Base Set collection and
+  three negative controls. The prepared MCP tool retrieves dated market
+  references for catalogue cards.
+* The https://github.com/fjcloud/go-app-template/tree/rosa-card-scout[ROSA Card Scout template]
+  contains the app contract, acceptance tests and delivery manifests. The
+  developer generates the Go app, runs the tests and ships it through
+  OpenShift Pipelines and GitOps.
+* The OpenShift dashboard shows coding and runtime usage and GPU activity.
+  MLflow shows model decisions and the price tool evidence.
 
 == Maintain the workshop
 
-`make test` runs the regression checks. `make docs` builds the guide; `make serve` previews it at http://localhost:8443.
+`content/` contains the Antora guide, `deploy/` the manifests,
+`examples/card-scout/` the prepared service and dataset, and `e2e/` the checks.
+The decision runtime and platform service reuse the digest-pinned images from
+the ARO edition. Both deploy the same app API and dataset.
 
-`content/` contains the guide, `deploy/` the active platform/model manifests, `scripts/` the setup helpers, and `e2e/` the validation scripts. Retired simulation and teardown tooling remains in https://github.com/fjcloud/rosa-ai-app-platform/tree/c2cec6da6588e687c2fdfd2f6f81fca6a14f9563[the pre-cleanup revision].
+Run `python3 -m pip install -r e2e/requirements.txt` in a virtual environment,
+then `make test` and `make docs`. See link:e2e/README.md[validation] for the
+checks to run against an assigned lab.

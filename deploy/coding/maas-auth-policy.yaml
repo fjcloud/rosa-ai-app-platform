@@ -1,0 +1,16 @@
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: deepseek-v32-access
+  namespace: models-as-a-service
+  annotations:
+    openshift.io/display-name: DeepSeek V3.2 workshop access
+    openshift.io/description: All authenticated users can call DeepSeek V3.2 through MaaS
+spec:
+  modelRefs:
+    - name: deepseek-v32
+      namespace: llm-serving
+  subjects:
+    groups:
+      - name: system:authenticated
+    users: []

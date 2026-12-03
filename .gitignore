@@ -6,3 +6,6 @@ www/
 tools/.fonts/
 __pycache__/
 *.py[cod]
+state/
+*.kubeconfig
+node_modules/

@@ -1,196 +1,107 @@
-= Lab 3.1 — GPU and Token Metrics
+= Lab 3.1 — Usage, Performance and Cost
 
-Act 3 is required. You stood up an in-cluster coding agent this morning and spent the afternoon prompting it. Inspect GPU and token usage, then relate it to the provisioned infrastructure. These dashboards show activity, not an AWS invoice.
+include::ROOT:partial$pr-preview.adoc[]
 
-OpenCode requests and model loading create GPU activity. Fortune Cookie serves local strings and makes no inference calls at runtime; its HTTP traffic uses the app’s CPU and memory.
+== Goal
+
+Explore the installed dashboard to compare coding tokens, runtime-agent tokens and local GPU activity. Connect one app action to its usage graphs.
 
 [NOTE]
 ====
-*Estimated time:* 15 minutes +
-*Personas:* Platform Engineer + Developer (together) +
-*Access:* OpenShift Web Console
+*Persona:* Developer + Platform Engineer +
+*Time:* 10 minutes +
+*Outcome:* Identify coding versus runtime token usage and relate app activity to requests, latency and GPU utilization.
 ====
 
-image::the-bill-observability.svg["The bill — GPU and tokens",align="center",link=self]
+== Recover the console URL and choose the right account
 
-Stay in the *Administrator* perspective of the OpenShift Web Console. Every graph in this lab is there. The OpenShift AI dashboard is only for the token quota, not for GPU charts.
+Return to the *cluster terminal*, still signed in as `workshop-admin`:
 
-== Where to look
-
-[cols="1,2", options="header"]
-|===
-| Where | What you open
-
-| OpenShift Web Console → *Observe → Dashboards*
-| *NVIDIA DCGM Exporter Dashboard* — GPU %, framebuffer, temperature, watts
-
-| OpenShift Web Console → *Observe → Metrics*
-| vLLM PromQL — tokens/sec, time-to-first-token, in-flight requests
-
-| OpenShift AI → *Gen AI studio*
-| Catalog, the `sk-oai-` key, and the 5M tokens / 24h subscription
-|===
-
-These series are already on the cluster (DCGM from the GPU Operator, `vllm:…` from the Qwen3.8 pod). You are not installing Prometheus.
-
-== Part 1: NVIDIA DCGM (Web Console dashboards)
-
-. Open the OpenShift Web Console and stay in *Administrator*.
-. Left nav: *Observe → Dashboards*.
-. *Dashboard* dropdown: *NVIDIA DCGM Exporter Dashboard* (ConfigMap `nvidia-dcgm-exporter-dashboard` in `openshift-config-managed`).
-. At the top of the dashboard, set:
-** *Instance* — the GPU worker (the series labelled `NVIDIA L40S` / `exported_namespace=llm-serving`). There is no “instance type” filter; pick that instance, not a CPU worker.
-** *GPU* — `0` (this workshop has one L40S).
-. Time range: last few hours so you see model load *and* the OpenCode afternoon.
-
-Read these four panels (those names are on the dashboard). The numerical ranges are illustrative, not pass/fail thresholds; record what your cluster shows:
-
-[cols="1,2,2", options="header"]
-|===
-| Panel | What it tells you | What you should see
-
-| *GPU Utilization*
-| Compute cores. High during OpenCode prompts, near 0 when idle.
-| Idle ≈ 0%. During OpenCode bursts, 30–95%.
-
-| *GPU Framebuffer Mem Used*
-| VRAM: Qwen3.8 weights + KV cache on the 48 GiB L40S.
-| Once the model is Ready, typically ~35–42 GiB (not the 19.5 GiB checkpoint alone).
-
-| *GPU Temperature*
-| Check temperature changes during model activity.
-| Idle ~45–55°C; keep it under 80°C.
-
-| *GPU Power Usage*
-| Instantaneous power draw; AWS bills the VM for provisioned time, not a separate DCGM electricity meter.
-| Idle ~90–120 W; under load up to ~300 W.
-|===
-
-On *GPU Utilization* over the last few hours you should see:
-
-* A spike when weights loaded into VRAM
-* Bursts when you used OpenCode (plan, build, change)
-* Idle valleys between prompts — the GPU is not at 100% when nobody is chatting
-
-[TIP]
-====
-If 50 developers used OpenCode all day, what would this graph look like? When would you add a second GPU node? That is how the platform team justifies expanding the machine pool.
-====
-
-== Part 2: vLLM tokens (Web Console metrics)
-
-There is no separate “model metrics” page in OpenShift AI for this stack. Use the same console.
-
-. Left nav: *Observe → Metrics*.
-. Clear any sample query. Paste *one* expression below into the query box.
-. Click *Run queries*. Set the time range to the last hour (or the afternoon).
-. Repeat for each query (add a query with *Add query*, or replace the box).
-
-Names use a *colon* (`vllm:generation_tokens_total`), not an underscore. Namespace is `llm-serving`.
-
-[cols="1,2", options="header"]
-|===
-| Paste this | What you should see
-
-| `rate(vllm:request_success_total{namespace="llm-serving"}[5m])`
-| Successful completions. `finished_reason="stop"` is the normal path.
-
-| `rate(vllm:generation_tokens_total{namespace="llm-serving"}[5m])`
-| Decode throughput. On this L40S, typically 20–60 tokens/sec while OpenCode is answering.
-
-| `histogram_quantile(0.95, rate(vllm:time_to_first_token_seconds_bucket{namespace="llm-serving"}[5m]))`
-| p95 time-to-first-token. Compare it across prompts and load; long inputs and reasoning can increase latency.
-
-| `vllm:num_requests_running{namespace="llm-serving"}`
-| In-flight requests. 0 when idle.
-
-| `vllm:num_requests_waiting{namespace="llm-serving"}`
-| Queued requests; sustained waiting can indicate capacity pressure. This workshop has one fixed replica and no autoscaler.
-|===
-
-If a query returns *No datapoints*, stay in *Administrator* → *Observe → Metrics* (not the Developer perspective) and confirm `LLMInferenceService/qwen3` is Ready. User-workload monitoring is already on.
-
-== Part 3: Token quota (OpenShift AI dashboard)
-
-Graphs above are *usage*. The MaaS subscription limits consumption to 5 000 000 tokens / 24h. Over quota the gateway returns HTTP 429. This does not stop or scale down the GPU VM, which continues to incur charges.
-
-. In the OpenShift Web Console, open the *Application launcher* (the grid) → *Red Hat OpenShift AI*, or use the dashboard URL printed in Lab 1.3.
-. Log in with the same cluster user as `oc`.
-. Open *Gen AI studio → AI asset endpoints*. Confirm *Qwen3.8* is *Ready*.
-. Open *Gen AI studio → API keys* and select the *Subscriptions* tab. Open *Qwen3.8 workshop subscription* to see its *5 000 000 tokens / 24h* limit and active `workshop-opencode` key. Extra keys can be minted here; they do not replace the Dev Spaces Secret.
-
-Confirm the same objects from a terminal if you want:
+include::ROOT:partial$run-cluster.adoc[]
 
 [source,sh,role=execute]
 ----
-oc get maasmodelref -n llm-serving
-oc get maasauthpolicy,maassubscription -n models-as-a-service
-oc get tokenratelimitpolicy -n llm-serving
+# Print the OpenShift console URL for this exact cluster.
+oc whoami --show-console
 ----
 
-You should see `MaaSModelRef/qwen3`, `MaaSAuthPolicy/qwen3-access`, `MaaSSubscription/qwen3-workshop`, and a Kuadrant `TokenRateLimitPolicy` derived from the subscription. Auth only → 429 (no quota). Subscription only → 403 (no gateway access). Both are required.
+Open that URL in the administrator browser profile, or sign out of the developer
+session first. Select identity provider *workshop*, username *workshop-admin*,
+and the administrator password you chose in Act 0.
 
-Back in *Observe → Metrics*, the afternoon’s token count:
+== Open the dashboard
 
-[source,promql]
-----
-sum by (namespace) (increase(vllm:generation_tokens_total{namespace="llm-serving"}[1h]))
-sum by (namespace) (increase(vllm:prompt_tokens_total{namespace="llm-serving"}[1h]))
-----
+. Open the *OpenShift console* using your environment's access details and sign
+  in as `workshop-admin`.
+. Dismiss the welcome tour if shown. Go to *Observe → Dashboards* and select
+  *Workshop AI — ROSA*.
+. Set the time range to *Last 1 hour* and the refresh interval to *30 seconds*.
+  Extend the range if you completed the earlier labs more than an hour ago.
 
-Prompt tokens are usually much larger than generation tokens (OpenCode sends `AGENTS.md` and the conversation). That is expected.
+The application generation, batch analysis and price checks from Act 2 have
+already produced activity.
 
-== Part 4: Relate usage to cost
+[IMPORTANT]
+====
+*Allow 2–3 minutes for a new action to appear in the dashboard.* Refreshing the
+page immediately does not accelerate the monitoring scrapes. Keep the time range
+wide enough to include the action; cached analysis/research does not produce a
+new model call. A quiet graph is not by itself a monitoring failure.
+====
 
-Unlike a managed pay-per-token endpoint, this model runs on a fixed GPU worker. The bill includes VM uptime, ROSA worker charges, storage and any applicable networking charges. CPU workers and the Fortune Cookie application also use infrastructure. Check the current regional prices and your lab’s billing terms with the facilitator.
+The captures show the dashboard from the ARO edition. In ROSA, the DeepSeek model ID is `deepseek-v32` and the EC2 node names differ.
 
-For illustration, if a GPU VM costs $2/hour and runs for four hours, its VM-only cost is $8 whether OpenCode is busy or idle. If it produced 100 000 output tokens in that period, the allocated VM-only cost would be $80 per million output tokens. That is a retrospective allocation, not a per-token price or a benchmark.
+.Token consumption and accepted requests, split by subscription
+image::card-scout-dashboard-tokens.png["OpenShift dashboard with the Last 1 hour range and separate coding and runtime token series",align="center",link=self]
 
-Use token quotas to manage fair access. Use worker lifecycle and capacity planning to manage infrastructure spend. Aggregate vLLM counters do not identify individual developers; per-user chargeback needs identity-linked usage records.
+== Explore the existing activity
 
-[cols="1,2", options="header"]
+[cols="2,3",options="header"]
 |===
-| Capability | Mechanism
-
-| Subscription token quotas
-| `MaaSSubscription` → Kuadrant `TokenRateLimitPolicy`
-
-| Self-service API keys
-| OpenShift AI dashboard
-
-| Usage tracking
-| vLLM `vllm:generation_tokens_total` / `vllm:prompt_tokens_total` in *Observe → Metrics*
-
-| Chargeback
-| Usage allocation reconciled with actual cloud billing; not provided automatically by these graphs
+| Look at | What to identify
+| Model tokens by subscription | Compare `deepseek-v32-workshop` (OpenCode/coding) with `deepseek-v32-card-scout` (app/Playground research). These are cumulative totals combining input and output tokens.
+| Model requests accepted by quota checks | Find the activity around generation and price checks.
+| Quota rejections (HTTP 429) | Check whether MaaS rejected requests. Zero rejections is normal; no quota test is required. Bedrock has a separate tokens-per-minute limit.
+| D3 completed scoring requests / request latency p95 / queued requests | Find the batch-analysis activity. D3 scores images rather than generating text tokens; latency can be empty when no requests completed in the recent window.
+| T4 utilization / memory | Compare the batch activity with quieter periods. Model memory remains allocated while idle. DeepSeek runs on Bedrock, so a coding request does not use this T4.
+| Scrape health | `1` means the monitoring target is reachable. A missing series or `0` needs investigation.
 |===
 
-== ✅ Act 3 checkpoint
+.D3 image scoring: completed requests and request latency
+image::card-scout-dashboard-d3.png["D3 completed scoring requests and p95 latency during batch analysis",align="center",link=self]
 
-[source,sh,role=execute]
-----
-oc get node -l node.kubernetes.io/instance-type=g6e.xlarge
+.Local T4: utilization during scoring and memory retained while idle
+image::card-scout-dashboard-gpu.png["T4 utilization spike during classification and persistent GPU memory allocation",align="center",link=self]
 
-oc get llminferenceservice,maasmodelref -n llm-serving
+== Connect an app action to the graphs
 
-curl -fsS https://$(oc get route fortune-cookie -n fortune-cookie-dev \
-  -o jsonpath='{.spec.host}')/healthz
-----
+. Keep the dashboard open in one tab and *Card Scout* in another.
+. Choose an analyzed Pokémon card whose price you have not checked yet and click
+  *Check price*. Note the time.
+. After the next scrapes, find the increase for `deepseek-v32-card-scout` in the
+  token and request panels. The coding subscription should not increase because
+  of this action.
+. Compare with the T4 panels: price research uses DeepSeek and the MCP tool,
+  while D3 was used earlier for image classification.
 
-.Expected
-[source,text,options=nowrap]
-----
-NAME                     STATUS   ROLES    AGE
-ip-10-x-x-x.compute.internal   Ready    worker   ...
+Completed analysis and successful price research are cached. Reopening saved
+results does not generate another inference request. A short request may also
+fall between GPU samples; low utilization alone does not mean it never ran.
 
-NAME     URL                                            READY
-qwen3    https://maas.apps.<apps-domain>/llm-serving/qwen3   True
+== Understand the limits and cost
 
-{"status":"ok"}
-----
+In *OpenShift AI → Settings → MaaS governance → Subscriptions*, find the coding and runtime
+subscriptions. Click the count in each row’s *Models* column to see its token
+limit and time window. These are administrator views; use the `workshop-admin` session. Their allowances are ten million and one million tokens per
+24 hours respectively. They govern consumption, not spending caps; the shared
+coding key reports workshop-level usage rather than individual participants.
 
-You have also opened *Observe → Dashboards* (DCGM), *Observe → Metrics* (`vllm:…`), and the OpenShift AI catalog (5M tokens / 24h).
+Compare token usage with Amazon Bedrock charges in AWS billing. The dashboard aggregates input and output tokens. EC2 worker uptime and EBS storage are separate charges, including while the model is idle.
 
-The assigned RHDP environment remains available for further experiments until it expires. Export code you want to keep before that expiration.
+== Checkpoint
 
-➡️ Move on to *Conclusion & Next Steps*.
+Explain which subscription powers OpenCode, which powers app research, and why
+price checks can consume tokens without increasing T4 activity. You explored the
+existing dashboard without querying Prometheus or running validation scripts.
+
+Continue to *Lab 3.2 — AgentOps: Tools, Traces and Evidence*.
